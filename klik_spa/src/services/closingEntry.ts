@@ -7,7 +7,7 @@ interface ClosingBalance {
 }
 
 interface UseCreateClosingReturn {
-  createClosingEntry: (closingBalance: ClosingBalance[]) => Promise<void>;
+  createClosingEntry: (closingBalance: ClosingBalance[], nextProfile?: string) => Promise<void>;
   isCreating: boolean;
   error: string | null;
   success: boolean;
@@ -18,7 +18,7 @@ export function useCreatePOSClosingEntry(): UseCreateClosingReturn {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const createClosingEntry = async (closingBalance: ClosingBalance[]) => {
+  const createClosingEntry = async (closingBalance: ClosingBalance[], nextProfile?: string) => {
     setIsCreating(true);
     setError(null);
     setSuccess(false);
@@ -34,7 +34,7 @@ export function useCreatePOSClosingEntry(): UseCreateClosingReturn {
           "X-Frappe-CSRF-Token": csrfToken,
           "Accept": "application/json",
         },
-        body: JSON.stringify({ closing_balance: closingBalance }),
+        body: JSON.stringify({ closing_balance: closingBalance, next_pos_profile: nextProfile }),
         credentials: "include",
       });
 
@@ -60,6 +60,7 @@ export function useCreatePOSClosingEntry(): UseCreateClosingReturn {
     } catch (err: any) {
       console.error("Error creating POS Closing Entry:", err);
       setError(err.message || "Unexpected error occurred");
+      throw err;
     } finally {
       setIsCreating(false);
     }

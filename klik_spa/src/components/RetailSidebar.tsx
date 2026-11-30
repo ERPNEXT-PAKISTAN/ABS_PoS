@@ -1,6 +1,8 @@
 import { useBranding } from "../hooks/useBranding"
-import { Receipt, Grid3X3, BarChart3, Users, MonitorX, FileText } from "lucide-react"
+import { Receipt, Grid3X3, BarChart3, Users, MonitorX, FileText, ArrowLeftRight } from "lucide-react"
 import { useNavigate, useLocation } from "react-router-dom"
+import { useAuth } from "../hooks/useAuth"
+import { usePOSProfiles } from "../hooks/usePOSProfile"
 import { useUserInfo } from "../hooks/useUserInfo"
 
 // Inside your component
@@ -9,6 +11,8 @@ export default function RetailSidebar() {
   const navigate = useNavigate()
   const location = useLocation()
   const { userInfo } = useUserInfo()
+  const { user } = useAuth()
+  const { profiles } = usePOSProfiles(!!user)
 
   const canAccessSalesDashboard = userInfo?.is_admin_user ?? false
 
@@ -72,6 +76,17 @@ export default function RetailSidebar() {
             <item.icon size={20} />
           </button>
         )})}
+        {user && profiles.length > 1 && (
+          <button
+            type="button"
+            title="Switch POS"
+            aria-label="Switch POS"
+            onClick={() => navigate("/closing_shift?switch=1")}
+            className="w-12 h-12 rounded-xl flex items-center justify-center text-beveren-600 hover:bg-gray-100 dark:hover:bg-gray-700"
+          >
+            <ArrowLeftRight size={20} />
+          </button>
+        )}
       </div>
 
       {/* Settings at bottom */}

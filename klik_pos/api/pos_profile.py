@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 
+from klik_pos.api.access import require_profile
 from klik_pos.api.sales_invoice import get_current_pos_opening_entry
 from klik_pos.klik_pos.utils import get_current_pos_profile
 
@@ -14,7 +15,7 @@ def get_pos_profiles_for_user():
 	1. User Permissions (first level) - if exists, only return these profiles
 	2. Applicable Users table (second level) - fallback if no User Permissions
 
-	Returns profiles with an 'is_default' flag based on POS Profile User settings.
+	Returns selectable profiles with their company, currency, and default flag.
 	"""
 	user = frappe.session.user
 
@@ -30,7 +31,7 @@ def get_pos_profiles_for_user():
 
 
 def _get_user_permission_profiles(user):
-	"""Get enabled POS Profiles from User Permissions."""
+	"""Get explicit POS Profile names from User Permissions."""
 	user_permissions = frappe.get_all(
 		"User Permission",
 		filters={"user": user, "allow": "POS Profile"},
@@ -40,14 +41,8 @@ def _get_user_permission_profiles(user):
 	if not user_permissions:
 		return []
 
-	profile_names = [p["for_value"] for p in user_permissions]
-
-	# Get only enabled profiles
-	all_profiles = frappe.get_all(
-		"POS Profile", filters={"name": ["in", profile_names]}, fields=["name", "disabled"]
-	)
-
-	return [p.name for p in all_profiles if not p.disabled]
+	# Keep explicit restrictions even when all of the allowed profiles are disabled.
+	return [permission["for_value"] for permission in user_permissions]
 
 
 def _get_applicable_user_profiles(user):
@@ -75,11 +70,11 @@ def _build_profiles_with_defaults(profile_names, user, require_applicable_user=F
 	    require_applicable_user: If True, skip profiles where user is not in Applicable Users
 
 	Returns:
-	    List of dicts with 'name' and 'is_default' keys
+	    Selectable profiles with display details
 	"""
 	profiles_with_default = []
 
-	for profile_name in profile_names:
+	for profile_name in dict.fromkeys(profile_names):
 		try:
 			profile_data = _get_profile_default_status(profile_name, user)
 
@@ -91,15 +86,20 @@ def _build_profiles_with_defaults(profile_names, user, require_applicable_user=F
 				)
 				continue
 
-			profiles_with_default.append({"name": profile_name, "is_default": profile_data["is_default"]})
+			if frappe.db.get_value("POS Profile", profile_name, "disabled") != 0:
+				continue
+			profile = require_profile(profile_name)
+			profiles_with_default.append({
+				"name": profile.name,
+				"is_default": profile_data["is_default"],
+				"company": profile.company,
+				"currency": profile.currency,
+			})
+		except (frappe.PermissionError, frappe.DoesNotExistError):
+			frappe.clear_last_message()
+			continue
 
-		except Exception as e:
-			frappe.logger().error(f"Error getting details for POS Profile {profile_name}: {e}")
-			# Only add profile with is_default=False if not requiring applicable user
-			if not require_applicable_user:
-				profiles_with_default.append({"name": profile_name, "is_default": False})
-
-	return profiles_with_default
+	return sorted(profiles_with_default, key=lambda profile: (not profile["is_default"], profile["name"].casefold()))
 
 
 def _get_profile_default_status(profile_name, user):
@@ -134,7 +134,6 @@ def get_pos_details():
 	else:
 		pos = get_current_pos_profile()
 
-	from klik_pos.api.access import require_profile
 	pos = require_profile(pos.name)
 	business_type = pos.custom_business_type
 	print_format = pos.custom_pos_printformat

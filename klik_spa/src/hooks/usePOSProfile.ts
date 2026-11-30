@@ -61,19 +61,25 @@ export function usePOSProfile(profileName: string): UsePOSProfileReturn {
 interface POSProfileOption {
   name: string;
   is_default: boolean;
+  company?: string;
+  currency?: string;
 }
 
-export function usePOSProfiles() {
+export function usePOSProfiles(enabled = true) {
   const [profiles, setProfiles] = useState<POSProfileOption[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
     const fetchPOSProfiles = async () => {
       try {
         setLoading(true)
+        setError(null)
 
         const response = await fetch("/api/method/klik_pos.api.pos_profile.get_pos_profiles_for_user", {
+          signal: controller.signal,
           method: "GET",
           headers: {
             "Accept": "application/json",
@@ -84,20 +90,23 @@ export function usePOSProfiles() {
 
         const data = await response.json()
         if (response.ok && data.message) {
-          setProfiles(data.message)
+          if (!controller.signal.aborted) setProfiles(data.message)
         } else {
           throw new Error(data._server_messages || "Failed to fetch POS Profiles")
         }
       } catch (err: unknown) {
+        if (controller.signal.aborted) return;
+        setProfiles([])
         console.error("Error loading POS Profiles:", err)
         setError(err instanceof Error ? err.message : "Unknown error")
       } finally {
-        setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       }
     }
 
     fetchPOSProfiles()
-  }, [])
+    return () => controller.abort();
+  }, [enabled])
 
   return { profiles, loading, error }
 }

@@ -53,6 +53,8 @@ export function useCreatePOSOpeningEntry(): UseCreateOpeningReturn {
     } catch (err: any) {
       console.error("Error creating POS Opening Entry:", err);
       setError(err.message || "Unexpected error occurred");
+      // Let the dialog skip cache clearing when the shift fails to open.
+      throw err;
     } finally {
       setIsCreating(false);
     }

@@ -5,8 +5,8 @@ import { useAuth } from "../hooks/useAuth"
 import { useTheme } from "../hooks/useTheme"
 import { useCartStore } from "../stores/cartStore"
 import { formatCurrency } from "../utils/currency"
-import { usePOSDetails } from "../hooks/usePOSProfile"
-import { ShoppingCart, Search, Settings, LogOut, Moon, Sun, Scan, Grid3X3, List, Store, RefreshCw } from "lucide-react"
+import { usePOSDetails, usePOSProfiles } from "../hooks/usePOSProfile"
+import { ShoppingCart, Search, Settings, LogOut, Moon, Sun, Scan, Grid3X3, List, Store, RefreshCw, ArrowLeftRight } from "lucide-react"
 import { clearCacheAndReload } from "../utils/clearCache"
 import CategoryTabs from "./CategoryTabs"
 import ItemTypeFilter from "./ItemTypeFilter"
@@ -51,6 +51,7 @@ export default function MobilePOSLayout({
   const { cartItems, addToCart } = useCartStore()
   const navigate = useNavigate()
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const { profiles } = usePOSProfiles(showUserMenu)
 
   // Initialize viewMode based on POS profile
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
@@ -168,6 +169,16 @@ export default function MobilePOSLayout({
 
                 {/* Menu items */}
                 <div className="py-1">
+                  {profiles.length > 1 && (
+                    <Link
+                      to="/closing_shift?switch=1"
+                      onClick={() => setShowUserMenu(false)}
+                      className="flex items-center px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                    >
+                      <ArrowLeftRight size={14} className="mr-3" />
+                      Switch POS
+                    </Link>
+                  )}
                   <Link
                     to="/settings"
                     onClick={() => setShowUserMenu(false)}

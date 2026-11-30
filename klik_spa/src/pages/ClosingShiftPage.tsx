@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useHref, useNavigate, useSearchParams } from "react-router-dom";
 import {
   CreditCard,
   Search,
@@ -18,7 +18,7 @@ import { toast } from "react-toastify";
 import { createSalesReturn } from "../services/salesInvoice";
 import { useAllPaymentModes } from "../hooks/usePaymentModes";
 
-import { usePOSDetails } from "../hooks/usePOSProfile";
+import { usePOSDetails, usePOSProfiles } from "../hooks/usePOSProfile";
 import { useCreatePOSClosingEntry } from "../services/closingEntry";
 import BottomNavigation from "../components/BottomNavigation";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -26,10 +26,18 @@ import { deleteDraftInvoice } from "../services/salesInvoice";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { formatCurrency } from "../utils/currency";
 import { isToday, isThisWeek, isThisMonth, isThisYear } from "../utils/time";
+import { useCartStore } from "../stores/cartStore";
+import { checkoutRecord } from "../services/checkoutIdentity";
 import { clearAllCache } from "../utils/clearCache";
 
 export default function ClosingShiftPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const switchingPOS = searchParams.get("switch") === "1";
+  const [nextProfile, setNextProfile] = useState("");
+  const [checkingProfile, setCheckingProfile] = useState(false);
+  const { profiles, loading: profilesLoading, error: profilesError } = usePOSProfiles(switchingPOS);
+  const openingHref = useHref({ pathname: "/pos", search: new URLSearchParams({ profile: nextProfile }).toString() });
   const isMobile = useMediaQuery("(max-width: 1024px)");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -351,7 +359,44 @@ export default function ClosingShiftPage() {
     }));
   };
 
+  const handleCloseClick = async () => {
+    if (!switchingPOS) {
+      setShowCloseModal(true);
+      return;
+    }
+    if (!nextProfile || checkingProfile) return;
+
+    setCheckingProfile(true);
+    try {
+      const query = new URLSearchParams({ pos_profile: nextProfile });
+      const response = await fetch(`/api/method/klik_pos.api.pos_entry.is_profile_available?${query}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Unable to check the destination POS Profile.");
+      const { message: available } = await response.json();
+      if (typeof available !== "boolean") throw new Error("Unable to check the destination POS Profile.");
+      if (!available) {
+        toast.error(`${nextProfile} already has an open shift.`);
+        return;
+      }
+      setShowCloseModal(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to check the destination POS Profile.");
+    } finally {
+      setCheckingProfile(false);
+    }
+  };
+
   const handleFinalClose = async () => {
+    if (switchingPOS) {
+      const pending = checkoutRecord();
+      if (pending && !pending.completed) {
+        toast.error("Resolve the pending checkout before switching POS.");
+        return;
+      }
+      if (useCartStore.getState().cartItems.length) {
+        toast.error("Finish or clear the current cart before switching POS.");
+        return;
+      }
+    }
 
     try {
       // Convert closingAmounts object to array format expected by the service
@@ -361,7 +406,7 @@ export default function ClosingShiftPage() {
       }));
 
             // @ts-expect-error just ignore for now
-      await createClosingEntry(closingBalanceArray);
+      await createClosingEntry(closingBalanceArray, switchingPOS ? nextProfile : undefined);
       setShowCloseModal(false);
 
       // Clear frontend caches
@@ -381,12 +426,34 @@ export default function ClosingShiftPage() {
         console.warn('Failed to clear backend cache after close:', e);
       }
 
-      // Navigate to POS home for a fresh start without full reload
-      navigate('/pos');
+      if (switchingPOS) {
+        window.location.assign(openingHref);
+      } else {
+        navigate('/pos');
+      }
     } catch (err) {
-      console.error("Error closing shift:", err);
+      toast.error(err instanceof Error ? err.message : "Unable to close the shift.");
     }
   };
+
+  const switchNotice = switchingPOS && (
+    <div className="mb-4 rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-200">
+      <label htmlFor="next-pos-profile">Destination POS Profile</label>
+      <select
+        id="next-pos-profile"
+        className="mt-2 block w-full rounded-md border border-teal-300 p-2 dark:bg-teal-950"
+        value={nextProfile}
+        onChange={event => setNextProfile(event.target.value)}
+        disabled={profilesLoading || !posDetails?.name || checkingProfile || showCloseModal}
+      >
+        <option value="" disabled>{profilesLoading ? "Loading profiles…" : "Select a POS Profile"}</option>
+        {profiles.filter(profile => profile.name !== posDetails?.name).map(profile => (
+          <option value={profile.name} key={profile.name}>{profile.name}</option>
+        ))}
+      </select>
+      {profilesError && <p role="alert">{profilesError}</p>}
+    </div>
+  );
 
   // Mobile layout: full-width content and persistent bottom navigation
   if (isMobile) {
@@ -398,11 +465,12 @@ export default function ClosingShiftPage() {
             <div className="flex items-center justify-between">
               <h1 className="text-lg font-bold text-gray-900 dark:text-white">Closing Shift</h1>
               <button
-                onClick={() => setShowCloseModal(true)}
+                onClick={handleCloseClick}
+                disabled={switchingPOS && (!nextProfile || checkingProfile)}
                 className="flex items-center space-x-2 px-3 py-2 bg-beveren-600 text-white rounded-lg hover:bg-beveren-700 transition-colors text-sm"
               >
                 <MonitorX className="w-4 h-4" />
-                <span>Close</span>
+                <span>{checkingProfile ? "Checking…" : switchingPOS ? "Switch POS" : "Close"}</span>
               </button>
             </div>
           </div>
@@ -410,6 +478,7 @@ export default function ClosingShiftPage() {
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto pb-20 w-[98%] mx-auto px-2 py-4">
+          {switchNotice}
           {/* Warning if no opening entry */}
           {hasNoOpeningEntry && (
             <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4 mb-6">
@@ -739,17 +808,19 @@ export default function ClosingShiftPage() {
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Closing Shift</h1>
               </div>
               <button
-                onClick={() => setShowCloseModal(true)}
+                onClick={handleCloseClick}
+                disabled={switchingPOS && (!nextProfile || checkingProfile)}
                 className="flex items-center space-x-2 px-4 py-2 bg-beveren-600 text-white rounded-lg hover:bg-beveren-700 transition-colors"
               >
                 <MonitorX className="w-4 h-4" />
-                <span>Close</span>
+                <span>{checkingProfile ? "Checking…" : switchingPOS ? "Switch POS" : "Close"}</span>
               </button>
             </div>
           </div>
         </div>
 
         <div className="flex-1 px-6 py-8 mt-16 space-y-6">
+          {switchNotice}
           {/* Warning if no opening entry */}
           {hasNoOpeningEntry && (
             <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">

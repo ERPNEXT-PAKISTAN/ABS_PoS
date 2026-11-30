@@ -6,6 +6,7 @@ from frappe import _
 from frappe.utils import now_datetime, today
 
 # Import for clearing cache and clearing draft invoices on close
+from klik_pos.api.access import require_profile
 from klik_pos.api.cache import clear_backend_cache
 from klik_pos.api.sales_invoice import delete_draft_invoices_for_opening_entry
 from klik_pos.klik_pos.utils import clear_pos_profile_cache, get_current_pos_profile
@@ -30,6 +31,16 @@ def open_pos():
 	return True if open_entry else False
 
 
+@frappe.whitelist(methods=["GET"])
+def is_profile_available(pos_profile):
+	"""Tell an authorized cashier whether the profile can accept a new shift."""
+	profile = require_profile(pos_profile)
+	# Match ERPNext's check across all cashiers without exposing shift details.
+	return not frappe.db.exists(
+		"POS Opening Entry", {"pos_profile": profile.name, "status": "Open"}
+	)
+
+
 @frappe.whitelist()
 def create_opening_entry():
 	"""
@@ -48,7 +59,6 @@ def create_opening_entry():
 		else:
 			pos_profile = get_current_pos_profile().name if get_current_pos_profile() else None
 
-		from klik_pos.api.access import require_profile
 		profile = require_profile(pos_profile)
 		company = profile.company
 
@@ -147,6 +157,10 @@ def create_closing_entry():
 		frappe.logger().info(f"POS Closing Entry Data Received: {data}")
 
 		opening_entry = _get_open_pos_entry(user)
+		next_profile = data.get("next_pos_profile")
+		if next_profile and not is_profile_available(next_profile):
+			frappe.throw(_("The destination POS Profile already has an open shift."))
+
 		payment_data = _calculate_payment_reconciliation(opening_entry, data)
 
 		doc = _create_and_submit_closing_doc(opening_entry, data, payment_data, user)

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { X, CreditCard, Banknote, Wallet, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { formatCurrency } from '../utils/currency';
 import { useCreatePOSOpeningEntry } from '../services/opeiningEntry';
 import { usePaymentModes } from "../hooks/usePaymentModes"
-import { usePOSProfiles, usePOSDetails } from '../hooks/usePOSProfile';
+import { usePOSProfiles } from '../hooks/usePOSProfile';
 import { clearAllCache } from '../utils/clearCache';
 
 interface PaymentMethod {
@@ -37,30 +38,22 @@ const POSOpeningModal: React.FC<POSOpeningModalProps> = ({
 
 }) => {
   const [step, setStep] = useState<'form' | 'creating' | 'success'>('form');
-  const [selectedProfile, setSelectedProfile] = useState<string>('');
+  const [searchParams] = useSearchParams();
+  const destinationProfile = searchParams.get('profile') ?? '';
+  const [chosenProfile, setChosenProfile] = useState('');
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [error, setError] = useState<string>('');
 
   // Use your existing hooks
-  const { createOpeningEntry, isCreating, error: createError, success } = useCreatePOSOpeningEntry();
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { profiles: posProfiles, loading: profilesLoading, error: _profilesError } = usePOSProfiles();
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { posDetails, loading: _posDetailsLoading } = usePOSDetails();
-
-  // Get the active POS profile from the opening entry
-  const activeProfileName = posDetails?.name as string | undefined;
-
-  // Use payment modes hook - will fetch when selectedProfile changes
-  // Use selectedProfile when opening the dialog, but activeProfileName if already open
-  // This ensures users can change profiles and see the correct payment modes
-  const profileForPaymentModes: string = selectedProfile || activeProfileName || "";
+  const { createOpeningEntry, isCreating, success } = useCreatePOSOpeningEntry();
+  const { profiles: posProfiles, loading: profilesLoading, error: profilesError } = usePOSProfiles(isOpen);
+  const selectedProfileDetails = posProfiles.length === 1 ? posProfiles[0] : posProfiles.find(profile => profile.name === chosenProfile);
+  const selectedProfile = selectedProfileDetails?.name ?? '';
   const {
     modes: paymentModes,
     isLoading: paymentModesLoading,
     error: paymentModesError
-  } = usePaymentModes(profileForPaymentModes);
-
+  } = usePaymentModes(isOpen ? selectedProfile : '');
 
   // Payment method icons
   const getPaymentIcon = (type: string) => {
@@ -74,34 +67,10 @@ const POSOpeningModal: React.FC<POSOpeningModalProps> = ({
     }
   };
 
-  // Set default profile when profiles are loaded
-  useEffect(() => {
-    if (posProfiles && posProfiles.length > 0 && !selectedProfile) {
-      // First, try to use the active profile from the opening entry
-      let profileToUse: { name: string } | null = null;
-
-      if (activeProfileName) {
-        // Find the active profile in the list
-        profileToUse = posProfiles.find(p => p.name === activeProfileName) || null;
-      }
-
-      // If no active profile, use the default or first one
-      if (!profileToUse) {
-        const defaultProfile = posProfiles.find(p => p.is_default);
-        profileToUse = defaultProfile || posProfiles[0] || null;
-      }
-
-      if (profileToUse?.name) {
-        setSelectedProfile(profileToUse.name);
-      }
-    }
-  }, [posProfiles, selectedProfile, activeProfileName]);
-
-  // Handle profile selection change
   const handleProfileChange = (profileName: string) => {
-    setSelectedProfile(profileName);
-    // Don't reset payment methods here - let the useEffect handle it
-    // when new payment modes arrive
+    setChosenProfile(profileName);
+    setPaymentMethods([]);
+    setError('');
   };
 
   // Update payment methods when payment modes are loaded
@@ -200,28 +169,22 @@ const POSOpeningModal: React.FC<POSOpeningModalProps> = ({
       setStep('success');
       setTimeout(() => {
         // Reload the page to ensure fresh data is loaded
-        window.location.reload();
+        const url = new URL(window.location.href);
+        url.searchParams.delete('profile');
+        window.location.replace(url.href);
       }, 1500);
     }
   }, [success, step]);
-
-  // Handle creation error
-  useEffect(() => {
-    if (createError && step === 'creating') {
-      setError(createError);
-      setStep('form');
-    }
-  }, [createError, step]);
 
   // Initialize when modal opens
   useEffect(() => {
     if (isOpen) {
       setStep('form');
       setError('');
-      setSelectedProfile('');
+      setChosenProfile(destinationProfile);
       setPaymentMethods([]);
     }
-  }, [isOpen]);
+  }, [isOpen, destinationProfile]);
 
   if (!isOpen) return null;
 
@@ -232,7 +195,7 @@ const POSOpeningModal: React.FC<POSOpeningModalProps> = ({
     <div className="fixed inset-0 bg-beveren-300 bg-opacity-10 flex items-center justify-center z-50 p-4">
 <div className="bg-white rounded-lg shadow-xl max-w-xl w-full max-h-[90vh] overflow-hidden">        {/* Header */}
         <div className="bg-beveren-600 text-white px-6 py-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">POS Opening Entry</h2>
+          <h2 className="text-lg font-semibold">{posProfiles.length > 1 ? "Choose a POS Profile" : "Open POS Shift"}</h2>
           <button
             onClick={onClose}
             className="text-white hover:text-gray-200 transition-colors"
@@ -248,32 +211,24 @@ const POSOpeningModal: React.FC<POSOpeningModalProps> = ({
             <div className="space-y-6">
               {/* POS Profile Selection */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="opening-pos-profile" className="block text-sm font-medium text-gray-700 mb-2">
                   POS Profile
                 </label>
                 <select
+                  id="opening-pos-profile"
                   value={selectedProfile}
                   onChange={(e) => handleProfileChange(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  disabled={!!profilesLoading || !!isLoadingPaymentModes}
+                  disabled={profilesLoading || isCreating}
                 >
-                  {(!posProfiles || posProfiles.length === 0) && (
-                    <option value="">
-                      {profilesLoading ? 'Loading profiles...' : 'No profiles available'}
+                  <option value="" disabled>
+                    {profilesLoading ? 'Loading profiles…' : posProfiles.length ? 'Select a POS Profile' : 'No POS Profiles available'}
+                  </option>
+                  {posProfiles.map(profile => (
+                    <option key={profile.name} value={profile.name}>
+                      {profile.name}{profile.company ? ` · ${profile.company}` : ''}{profile.is_default ? ' (Default)' : ''}
                     </option>
-                  )}
-                  {posProfiles && Array.isArray(posProfiles) && posProfiles.map((profile, index) => {
-                    const profileName = profile.name;
-                    const profileDisplay = profile.is_default
-                      ? `${profileName} (Default)`
-                      : profileName;
-
-                    return (
-                      <option key={profileName || index} value={profileName}>
-                        {profileDisplay}
-                      </option>
-                    );
-                  })}
+                  ))}
                 </select>
               </div>
 
@@ -322,17 +277,17 @@ const POSOpeningModal: React.FC<POSOpeningModalProps> = ({
                     <div className="flex justify-between items-center font-semibold">
                       <span>Total Opening Balance:</span>
                       <span className="text-green-600">
-                        {formatCurrency(totalAmount, posDetails?.currency || 'USD')}
+                        {formatCurrency(totalAmount, selectedProfileDetails?.currency)}
                       </span>
                     </div>
                   </div>
                 </div>
               )}
 
-              {error && (
+              {(profilesError || error) && (
                 <div className="flex items-start space-x-2 p-3 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">
                   <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                  <div>{error}</div>
+                  <div role="alert">{profilesError || error}</div>
                 </div>
               )}
 
