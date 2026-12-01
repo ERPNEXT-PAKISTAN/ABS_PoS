@@ -59,9 +59,15 @@ def sync_layout_entry(layout, entry, icon, fields):
 def get_workspace_icon():
 	name = 'ABC POS Workspace'
 	icon = frappe.db.get_value('Desktop Icon', name, list(CHILD_ICON_FIELDS), as_dict=True)
-	if icon and (icon.parent_icon or icon.hidden):
-		icon.update(parent_icon=None, hidden=0)
-		frappe.db.set_value('Desktop Icon', name, {'parent_icon': None, 'hidden': 0})
+	values = {
+		'label': 'POS Setting',
+		'logo_url': '/assets/klik_pos/icons/desktop_icons/subtle/pos-setting.svg',
+		'parent_icon': None,
+		'hidden': 0,
+	}
+	if icon and any(icon.get(key) != value for key, value in values.items()):
+		icon.update(values)
+		frappe.db.set_value('Desktop Icon', name, values)
 		from frappe.desk.doctype.desktop_icon.desktop_icon import clear_every_users_desktop_icons
 		clear_every_users_desktop_icons()
 	return icon
