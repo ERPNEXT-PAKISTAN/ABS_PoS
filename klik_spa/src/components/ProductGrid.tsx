@@ -107,13 +107,7 @@ export default function ProductGrid({
 
   return (
     <div className={`${isMobile ? "p-4" : "p-6"} bg-gray-50 dark:bg-gray-900`}>
-      <div
-        className={`grid gap-4 ${
-          isMobile
-            ? "grid-cols-2 sm:grid-cols-3"
-            : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
-        }`}
-      >
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3 xl:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
         {items.map((item) => (
           <ProductCard key={item.id} item={item} onAddToCart={onAddToCart} isMobile={isMobile} scannerOnly={scannerOnly} showItemCode={showItemCode} />
         ))}

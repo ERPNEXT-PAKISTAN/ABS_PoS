@@ -463,9 +463,9 @@ export default function RetailPOSLayout() {
   return (
     <>
       {scannerOnlyIndicator}
-      <div className="flex h-screen bg-gray-50 dark:bg-gray-900 pb-8">
+      <div className="flex h-dvh min-h-0 bg-slate-50 pb-10 dark:bg-gray-900">
         {/* Menu Section - Takes remaining space minus cart width */}
-        <div className="flex-1 overflow-hidden ml-20">
+        <div className="ms-20 min-w-0 flex-1 overflow-hidden">
           <MenuGrid
             items={filteredItems}
             selectedCategory={selectedCategory}
@@ -485,7 +485,7 @@ export default function RetailPOSLayout() {
         </div>
 
         {/* Order Summary - 35% width on medium and large screens */}
-        <div className="w-[35%] min-w-[420px] max-w-[600px] bg-white shadow-lg overflow-y-auto">
+        <div className="w-[34%] min-w-[365px] max-w-[540px] shrink-0 bg-white dark:bg-gray-800">
           <OrderSummary
   cartItems={cartItems}
   onUpdateQuantity={handleUpdateQuantity}

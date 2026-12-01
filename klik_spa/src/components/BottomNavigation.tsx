@@ -2,7 +2,7 @@ import { Receipt, FileText, Grid3X3, BarChart3, Users } from "lucide-react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { useUserInfo } from "../hooks/useUserInfo"
 
-export default function BottomNavigation() {
+export default function BottomNavigation({ inFlow = false }: { inFlow?: boolean }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { userInfo } = useUserInfo()
@@ -31,7 +31,7 @@ export default function BottomNavigation() {
   }
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 z-50 safe-area-pb">
+    <nav aria-label="POS navigation" className={`border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-gray-700 dark:bg-gray-800 ${inFlow ? "shrink-0" : "fixed inset-x-0 bottom-0 z-50"}`}>
       <div className="flex items-center justify-around py-2 px-4">
         {menuItems.map((item, index) => {
           const disabled = item.requiresSalesDashboard && !canAccessSalesDashboard
@@ -73,6 +73,6 @@ export default function BottomNavigation() {
           </button>
         )})}
       </div>
-    </div>
+    </nav>
   )
 }

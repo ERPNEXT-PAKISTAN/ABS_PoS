@@ -1830,6 +1830,8 @@ import {
   User,
   Building,
   Copy,
+  ArrowRight,
+  ShoppingCart,
 } from "lucide-react";
 import type { CartItem, GiftCoupon } from "../../types";
 import type { Customer } from "../types/customer";
@@ -2936,15 +2938,18 @@ export default function OrderSummary({
 
   return (
     <div
-      className={`${
-        isMobile ? "h-full flex flex-col" : "h-full flex flex-col"
-      } bg-white dark:bg-gray-800 ${
-        !isMobile ? "border-l" : ""
-      } border-gray-200 dark:border-gray-700`}
+      className={`flex h-full min-h-0 flex-col border-slate-200 bg-white dark:border-slate-700 dark:bg-gray-800 ${isMobile ? "" : "border-s"}`}
     >
       {/* Header */}
       {!isMobile && (
-        <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-700">
+        <div className="shrink-0 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+              <ShoppingCart className="size-5 text-beveren-700 dark:text-beveren-300" aria-hidden="true" />
+              Cart
+            </h2>
+            <span className="text-sm tabular-nums text-slate-600 dark:text-slate-300">{cartItems.length} {cartItems.length === 1 ? "line" : "lines"}</span>
+          </div>
           {/* Customer Search */}
           <div className="relative">
             <div className="flex items-center">
@@ -3141,20 +3146,16 @@ export default function OrderSummary({
       <div
         className={`${
           isMobile
-            ? "flex-1 overflow-y-auto custom-scrollbar p-4"
-            : "flex-1 overflow-y-auto p-6 cart-scroll"
+            ? "min-h-0 flex-1 overflow-y-auto custom-scrollbar px-4 py-3"
+            : "min-h-0 flex-1 overflow-y-auto px-5 py-3 cart-scroll"
         }`}
       >
         <div className="space-y-4">
           {cartItems.length === 0 ? (
-            <div className="text-center py-8">
-              <div className="text-6xl mb-4">🛒</div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                Your cart is empty
-              </h3>
-              <p className="text-gray-500 dark:text-gray-400">
-                Add some items to get started!
-              </p>
+            <div className="mx-auto max-w-xs py-12 text-center">
+              <ShoppingCart className="mx-auto mb-4 size-12 rounded-xl bg-beveren-50 p-3 text-beveren-700 dark:bg-beveren-950 dark:text-beveren-300" aria-hidden="true" />
+              <h3 className="font-semibold text-slate-900 dark:text-white">Cart is empty</h3>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Scan a barcode or select an item.</p>
             </div>
           ) : (
             cartItems.map((item) => {
@@ -3527,15 +3528,17 @@ export default function OrderSummary({
       {/* Summary - Always Visible at Bottom on Mobile */}
       {cartItems.length > 0 && (
         <div
-          className={`${
-            isMobile
-              ? "flex-shrink-0 p-3 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700 shadow-lg"
-              : "p-4 border-t border-gray-100 dark:border-gray-700"
-          } space-y-3`}
+          className="shrink-0 space-y-3 border-t border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-gray-900"
         >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Cart total</span>
+            <strong className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+              {currency_symbol}{total.toFixed(2)}
+            </strong>
+          </div>
 
           {/* Action Buttons */}
-          <div className={`grid grid-cols-2 gap-3 ${isMobile ? "mb-3" : ""}`}>
+          <div className="grid grid-cols-2 gap-3">
             <button
               onClick={() => {
                 if (!validateCustomer()) return;
@@ -3561,13 +3564,13 @@ export default function OrderSummary({
 
                 handleHoldOrder(orderData);
               }}
-              className="px-3 py-2 border border-beveren-600 text-beveren-600 dark:text-beveren-400 rounded-lg font-medium hover:bg-beveren-600 hover:text-white transition-colors text-sm"
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-200 dark:hover:bg-gray-700"
             >
               Hold
             </button>
             <button
               onClick={handleClearCart}
-              className="px-3 py-2 border border-red-500 text-red-600 dark:text-red-400 rounded-lg font-medium hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-sm"
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 dark:border-slate-600 dark:bg-gray-800 dark:text-rose-300 dark:hover:bg-rose-950"
             >
               Clear Cart
             </button>
@@ -3579,12 +3582,10 @@ export default function OrderSummary({
               if (!validateCustomer()) return;
               setShowPaymentDialog(true);
             }}
-            className={`w-full bg-beveren-600 text-white rounded-xl font-semibold hover:bg-beveren-700 transition-colors ${
-              isMobile ? "py-3 text-base" : "py-2 text-sm"
-            }`}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-beveren-700 px-4 py-3 font-semibold text-white hover:bg-beveren-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beveren-600"
           >
-            Checkout {currency_symbol}
-            {total.toFixed(2)}
+            Checkout
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
           </button>
         </div>
       )}

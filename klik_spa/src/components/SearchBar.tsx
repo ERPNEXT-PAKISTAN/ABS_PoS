@@ -24,7 +24,7 @@ export default function SearchBar({
     if (isMobile) {
       return "Search menu..."
     }
-    return "Search by product, category, item code, barcode, batch or serial..."
+    return "Search by item, code, or barcode…"
   }
 
   return (
@@ -34,17 +34,18 @@ export default function SearchBar({
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
+          aria-label="Search items or scan a barcode"
           data-pos-search
           autoFocus
           onKeyDown={onSearchKeyPress}
           placeholder={getPlaceholder()}
-          className={`flex-1 px-4 py-3 pl-12 pr-12 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-beveren-500 focus:border-transparent transition-all duration-200 ${
+          className={`w-full min-w-0 flex-1 px-4 py-3 ps-10 pe-12 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-beveren-500 focus:border-transparent transition-all duration-200 ${
             isFocused ? "shadow-lg" : "shadow-sm"
           }`}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
         />
-        <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
+        <div className="absolute start-3 top-1/2 transform -translate-y-1/2">
           <svg
             className="w-5 h-5 text-gray-400 dark:text-gray-500"
             fill="none"
@@ -64,8 +65,9 @@ export default function SearchBar({
         {onScanBarcode && (
           <button
             onClick={onScanBarcode}
-            className="absolute right-3 top-1/2 transform -translate-y-1/2 p-2 text-gray-400 hover:text-beveren-600 dark:hover:text-beveren-400 transition-colors focus:outline-none focus:ring-2 focus:ring-beveren-500 focus:ring-offset-2 rounded-lg"
-            title="Scan Barcode"
+            className="absolute end-3 top-1/2 transform -translate-y-1/2 p-2 text-gray-400 hover:text-beveren-600 dark:hover:text-beveren-400 transition-colors focus:outline-none focus:ring-2 focus:ring-beveren-500 focus:ring-offset-2 rounded-lg"
+            title="Scan barcode"
+            aria-label="Scan barcode"
           >
             <Scan size={20} />
           </button>
@@ -75,7 +77,8 @@ export default function SearchBar({
         {searchQuery && !onScanBarcode && (
           <button
             onClick={() => onSearchChange("")}
-            className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+            aria-label="Clear search"
+            className="absolute end-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

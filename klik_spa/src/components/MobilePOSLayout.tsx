@@ -115,7 +115,7 @@ export default function MobilePOSLayout({
   const totalAmount = cartItems.reduce((sum: number, item: CartItem) => sum + item.price * item.quantity, 0)
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50">
+    <div className="flex h-dvh flex-col bg-gray-50 dark:bg-gray-900">
       {/* Mobile Header */}
       <div className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center justify-between px-4 py-3">
@@ -300,7 +300,7 @@ export default function MobilePOSLayout({
       </div>
 
       {/* Products Grid */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {posLoading ? (
           <div className="flex items-center justify-center h-full">
             <div className="text-center">
@@ -331,40 +331,23 @@ export default function MobilePOSLayout({
         )}
       </div>
 
-      {/* Floating Cart Button */}
       {totalItems > 0 && (
-        <button
-          onClick={() => navigate('/cart')}
-          className="fixed bottom-20 right-6 bg-beveren-600 text-white rounded-full p-4 shadow-lg hover:bg-beveren-700 transition-colors z-30"
-        >
-          <div className="relative">
-            <ShoppingCart className="w-6 h-6" />
-            <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-              {totalItems}
-            </span>
-
-          </div>
-        </button>
-      )}
-
-      {/* Bottom Cart Summary - Above Bottom Navigation */}
-      {totalItems > 0 && (
-        <div className="fixed bottom-16 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-4 py-3 z-40">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-600 dark:text-gray-400">{totalItems} items</div>
-            <div className="text-lg font-bold text-beveren-600 dark:text-beveren-400">{formatCurrency(totalAmount, posDetails?.currency || 'USD')}</div>
-            <button
-              onClick={() => navigate('/cart')}
-              className="bg-beveren-600 text-white px-6 py-2 rounded-lg hover:bg-beveren-700 transition-colors font-medium"
-            >
-              View Cart
-            </button>
-          </div>
+        <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-gray-900">
+          <button
+            type="button"
+            onClick={() => navigate('/cart')}
+            className="flex min-h-12 w-full items-center gap-3 rounded-xl bg-beveren-700 px-4 py-2.5 font-semibold text-white hover:bg-beveren-800"
+          >
+            <ShoppingCart className="size-5 shrink-0" aria-hidden="true" />
+            <span>View cart</span>
+            <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs tabular-nums">{totalItems}</span>
+            <span className="ms-auto text-end tabular-nums">{formatCurrency(totalAmount, posDetails?.currency || 'USD')}</span>
+          </button>
         </div>
       )}
 
       {/* Bottom Navigation */}
-      <BottomNavigation />
+      <BottomNavigation inFlow />
 
     </div>
   )

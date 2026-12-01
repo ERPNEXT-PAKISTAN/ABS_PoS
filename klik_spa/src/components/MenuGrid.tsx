@@ -112,8 +112,8 @@ export default function MenuGrid({
       {/* Sticky Header */}
       <div className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
         {/* Search and User Info */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <div className="flex items-center space-x-3 flex-1 max-w-md">
+        <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3 dark:border-slate-700">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <SearchBar
               searchQuery={searchQuery}
               onSearchChange={onSearchChange}
@@ -129,7 +129,9 @@ export default function MenuGrid({
                     ? 'bg-white dark:bg-gray-600 text-beveren-600 dark:text-beveren-400 shadow-sm'
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                 }`}
-                title="Grid View"
+                title="Grid view"
+                aria-label="Grid view"
+                aria-pressed={viewMode === "grid"}
               >
                 <Grid3X3 className="w-4 h-4" />
               </button>
@@ -140,13 +142,15 @@ export default function MenuGrid({
                     ? 'bg-white dark:bg-gray-600 text-beveren-600 dark:text-beveren-400 shadow-sm'
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                 }`}
-                title="List View"
+                title="List view"
+                aria-label="List view"
+                aria-pressed={viewMode === "list"}
               >
                 <List className="w-4 h-4" />
               </button>
             </div>
           </div>
-          <div className="flex items-center space-x-4 ml-6 relative" ref={dropdownRef}>
+          <div className="relative flex shrink-0 items-center gap-3" ref={dropdownRef}>
             <div className="text-right">
               <div className="text-sm font-medium text-gray-900 dark:text-white">{posProfileName}</div>
               <div className="text-xs text-gray-500 dark:text-gray-400">{displayName}</div>
@@ -239,11 +243,13 @@ export default function MenuGrid({
             )}
           </div>
         </div>
-        <ItemTypeFilter />
-
-        {/* Categories */}
-        <div className="px-6">
-          <CategoryTabs selectedCategory={selectedCategory} onCategoryChange={onCategoryChange} />
+        <div className="flex items-center gap-3 px-5">
+          <div className="min-w-0 flex-1">
+            <CategoryTabs selectedCategory={selectedCategory} onCategoryChange={onCategoryChange} />
+          </div>
+          <div className="shrink-0 border-s border-slate-200 dark:border-slate-700">
+            <ItemTypeFilter />
+          </div>
         </div>
       </div>
 
