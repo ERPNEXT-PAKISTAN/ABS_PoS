@@ -37,6 +37,13 @@ const router = createBrowserRouter([
         element: <ProtectedRoute element={<POSPage />} />,
       },
       {
+        path: "items",
+        lazy: async () => {
+          const { default: ItemsPage } = await import("../pages/ItemsPage");
+          return { element: <ProtectedRoute element={<ItemsPage />} /> };
+        },
+      },
+      {
         path: "dashboard",
         element: <ProtectedRoute element={<DashboardPage />} />,
       },

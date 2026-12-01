@@ -1,5 +1,5 @@
 import { useBranding } from "../hooks/useBranding"
-import { Receipt, Grid3X3, BarChart3, Users, MonitorX, FileText, ArrowLeftRight } from "lucide-react"
+import { Package, Receipt, Grid3X3, BarChart3, Users, MonitorX, FileText, ArrowLeftRight } from "lucide-react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { useAuth } from "../hooks/useAuth"
 import { usePOSProfiles } from "../hooks/usePOSProfile"
@@ -18,6 +18,7 @@ export default function RetailSidebar() {
 
   const menuItems = [
     { icon: Grid3X3, path: "/pos", label: "POS" },
+    { icon: Package, path: "/items", label: "Items" },
      { icon: Receipt, path: "/invoice", label: "InvoiceHistory" },
      { icon: Users, path: "/customers", label: "Customers" },
     { icon: BarChart3, path: "/dashboard", label: "Dashboard", requiresSalesDashboard: true },
@@ -43,7 +44,7 @@ export default function RetailSidebar() {
 <div className="hidden lg:flex fixed h-screen w-20 top-0 left-0 bg-white dark:bg-gray-800 shadow-lg flex-col border-r border-gray-200 dark:border-gray-700 z-50">
       {/* Logo Section - Fixed height to match other sections */}
       <div
-          className="h-20 flex items-center justify-center border-gray-100 dark:border-gray-700 cursor-pointer active:scale-90 transition-transform duration-150"
+          className="h-20 shrink-0 flex items-center justify-center border-gray-100 dark:border-gray-700 cursor-pointer active:scale-90 transition-transform duration-150"
           onClick={() => navigate("/")}
         >
           <img
@@ -54,7 +55,7 @@ export default function RetailSidebar() {
         </div>
 
       {/* Menu Items - Flexible space */}
-      <div className="flex-1 flex flex-col items-center py-6 space-y-4">
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto py-6">
         {menuItems.map((item, index) => {
           const disabled = item.requiresSalesDashboard && !canAccessSalesDashboard
           return (
@@ -63,7 +64,7 @@ export default function RetailSidebar() {
             onClick={() => handleNav(item)}
             disabled={disabled}
             title={disabled ? "Sales Dashboard (Sales Manager, System Manager or Administrator only)" : item.label}
-            className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-150 ${
+            className={`w-12 h-12 shrink-0 rounded-xl flex items-center justify-center transition-all duration-150 ${
               disabled
                 ? "opacity-50 cursor-not-allowed text-gray-400 dark:text-gray-600"
                 : "cursor-pointer active:scale-90 " + (
@@ -82,7 +83,7 @@ export default function RetailSidebar() {
             title="Switch POS"
             aria-label="Switch POS"
             onClick={() => navigate("/closing_shift?switch=1")}
-            className="w-12 h-12 rounded-xl flex items-center justify-center text-beveren-600 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center text-beveren-600 hover:bg-gray-100 dark:hover:bg-gray-700"
           >
             <ArrowLeftRight size={20} />
           </button>
@@ -93,7 +94,7 @@ export default function RetailSidebar() {
       {/* <div className="p-4 border-t border-gray-100 dark:border-gray-700">
         <button
           onClick={() => navigate("/settings")}
-          className="w-12 h-12 rounded-xl flex items-center justify-center text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors mx-auto"
+          className="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors mx-auto"
         >
           <Settings size={20} />
         </button>

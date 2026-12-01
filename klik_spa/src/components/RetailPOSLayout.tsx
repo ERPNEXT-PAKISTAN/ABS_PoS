@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import { useNavigate } from "react-router-dom"
 import { useProducts } from "../hooks/useProducts"
 import { usePOSDetails } from "../hooks/usePOSProfile"
 
@@ -15,6 +16,7 @@ import { useCartStore } from "../stores/cartStore"
 import { toast } from "react-toastify"
 
 export default function RetailPOSLayout() {
+  const navigate = useNavigate()
   const [selectedCategory, setSelectedCategory] = useState("all")
   const [selectedCustomType, setSelectedCustomType] = useState(() => window.sessionStorage.getItem('abs-pos-custom-type') || "")
   const [localSearchQuery, setLocalSearchQuery] = useState("")
@@ -198,7 +200,22 @@ export default function RetailPOSLayout() {
       // Scale installations can use the seven-digit base as the exact item code.
       const localItem = identifier !== code ? menuItems.find(item => item.id === identifier) : undefined
       if (!message?.item_code && !localItem) {
-        if (scanOnly) toast.error(`No item found for barcode ${code}`)
+        if (scanOnly && identifier === code) {
+          toast.info(
+            ({ closeToast }: { closeToast: () => void }) => <div className="space-y-2">
+              <p>No item found for barcode {code}</p>
+              <button type="button" className="font-semibold text-beveren-700 underline" onClick={() => {
+                closeToast()
+                navigate(`/items?${new URLSearchParams({ barcode: code })}`)
+              }}>
+                Find or create item
+              </button>
+            </div>,
+            { autoClose: 8000 },
+          )
+        } else if (scanOnly) {
+          toast.error(`No item found for scale barcode ${code}`)
+        }
         return
       }
 

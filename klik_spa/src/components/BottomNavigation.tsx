@@ -1,4 +1,4 @@
-import { Receipt, FileText, Grid3X3, BarChart3, Users } from "lucide-react"
+import { Package, Receipt, FileText, Grid3X3, BarChart3, Users } from "lucide-react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { useUserInfo } from "../hooks/useUserInfo"
 
@@ -11,6 +11,7 @@ export default function BottomNavigation({ inFlow = false }: { inFlow?: boolean 
 
    const menuItems = [
     { icon: Grid3X3, path: "/pos", label: "POS" },
+    { icon: Package, path: "/items", label: "Items" },
      { icon: Receipt, path: "/invoice", label: "Invoice" },
      { icon: Users, path: "/customers", label: "Customers" },
     { icon: BarChart3, path: "/dashboard", label: "Dashboard", requiresSalesDashboard: true },
