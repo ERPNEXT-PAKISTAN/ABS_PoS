@@ -6,7 +6,7 @@
  "icon_type": "App",
  "idx": 1,
  "label": "Open POS",
- "link": "/abs_pos/pos",
+ "link": "/abc_pos/pos",
  "link_type": "External",
  "logo_url": "/assets/klik_pos/icons/desktop_icons/subtle/pos.svg",
  "modified": "2026-11-23 00:00:00",

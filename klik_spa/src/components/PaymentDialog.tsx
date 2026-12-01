@@ -157,7 +157,9 @@ export default function PaymentDialog({
   //eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [invoiceData, setInvoiceData] = useState<any>(null);
   const [roundOffInput, setRoundOffInput] = useState(roundOffAmount.toFixed(2));
-  const [isAutoPrinting, setIsAutoPrinting] = useState(false);
+  const [receiptReady, setReceiptReady] = useState(false);
+  const autoPrintedInvoice = useRef<string | null>(null);
+  const [completedChange, setCompletedChange] = useState(0);
   const [sharingMode, setSharingMode] = useState<string | null>(
     initialSharingMode
   ); // 'email', 'sms', 'whatsapp'
@@ -375,7 +377,7 @@ export default function PaymentDialog({
       customer_name: sharingData.name || 'there',
       invoice_total: formatCurrency(calculations.grandTotal),
       invoice_number: invoiceData?.name || '',
-      company_name: 'ABS POS',
+      company_name: 'ABC POS',
       date: new Date().toLocaleDateString(),
     };
 
@@ -401,7 +403,7 @@ export default function PaymentDialog({
       vehicle: 'Delivery Vehicle',
       invoice_total: formatCurrency(calculations.grandTotal),
       invoice_number: invoiceData?.name || '',
-      company_name: 'ABS POS',
+      company_name: 'ABC POS',
       date: new Date().toLocaleDateString(),
     };
 
@@ -579,6 +581,11 @@ export default function PaymentDialog({
   const totalPaidAmount = calculateTotalPayments(Object.values(paymentAmounts));
   const outstandingAmount = calculateRemainingAmount(calculations.grandTotal, Object.values(paymentAmounts));
 
+  const changeDue = Math.max(0, subtractCurrency(totalPaidAmount, calculations.grandTotal));
+  const cashModes = new Set(modes.filter(mode => mode.type === "Cash").map(mode => mode.mode_of_payment));
+  const cashReceived = Object.entries(paymentAmounts).reduce((sum, [method, amount]) => sum + (cashModes.has(method) ? amount : 0), 0);
+  const invalidChange = changeDue > cashReceived + 0.001;
+
   useEffect(() => {
     if (isOpen && defaultTax && !selectedSalesTaxCharges) {
       setSelectedSalesTaxCharges(defaultTax);
@@ -604,17 +611,12 @@ export default function PaymentDialog({
     setPaymentAmounts(prev => prev[method] === amount ? prev : { ...prev, [method]: amount });
   }, [isOpen, calculations.grandTotal, invoiceSubmitted, isProcessingPayment]);
 
-  // Auto-print when invoice is submitted and auto-print is enabled
   useEffect(() => {
-    if (invoiceSubmitted && invoiceData && print_receipt_on_order_complete) {
-      setIsAutoPrinting(true);
-      // Small delay to ensure the preview is rendered
-      setTimeout(() => {
-        handlePrintInvoice(invoiceData);
-        setIsAutoPrinting(false);
-      }, 500);
-    }
-  }, [invoiceSubmitted, invoiceData, print_receipt_on_order_complete]);
+    const name = invoiceData?.name || invoiceData?.id;
+    if (!isOpen || !invoiceSubmitted || !name || !receiptReady || !print_receipt_on_order_complete || autoPrintedInvoice.current === name) return;
+    autoPrintedInvoice.current = name;
+    handlePrintInvoice(invoiceData);
+  }, [isOpen, invoiceSubmitted, invoiceData, receiptReady, print_receipt_on_order_complete]);
 
   // Determine if roundoff should be enabled
   const isRoundOffEnabled = () => {
@@ -955,17 +957,14 @@ export default function PaymentDialog({
     }
 
     // For B2B, no payment validation required - can be partial or zero payment
-    const excess = Math.max(0, subtractCurrency(totalPaidAmount, calculations.grandTotal));
-    const cashModes = new Set(modes.filter(mode => mode.type === "Cash").map(mode => mode.mode_of_payment));
-    const cashReceived = Object.entries(paymentAmounts).reduce((sum, [method, amount]) => sum + (cashModes.has(method) ? amount : 0), 0);
-    if (excess > cashReceived + 0.001) {
+    if (invalidChange) {
       toast.error("Change cannot exceed the cash received. Reduce the non-cash payment amount.");
       return;
     }
     setIsProcessingPayment(true);
 
     // Calculate net amount to send to backend (amount paid minus change for B2C)
-    const netAmountToSend = roundCurrency(totalPaidAmount - excess);
+    const netAmountToSend = roundCurrency(totalPaidAmount - changeDue);
 
     // For B2C, adjust payment method amounts to reflect net payment (after change)
     const adjustedPaymentMethods = (() => {
@@ -1024,6 +1023,8 @@ export default function PaymentDialog({
       const response = await createSalesInvoice(paymentData);
       setInvoiceSubmitted(true);
       setSubmittedInvoice(response);
+      setCompletedChange(changeDue);
+      setReceiptReady(false);
       setInvoiceData(response.invoice);
 
       const successMessage = isB2B
@@ -1193,10 +1194,36 @@ export default function PaymentDialog({
   );
 
   const cashSummary = !invoiceSubmitted && (
-    <div className="grid grid-cols-3 gap-2 rounded-lg bg-blue-50 dark:bg-gray-700 p-3 text-sm">
-      <div><div>Bill Total</div><strong>{formatCurrency(calculations.grandTotal)}</strong></div>
-      <div><div>Received</div><strong>{formatCurrency(totalPaidAmount)}</strong></div>
-      <div><div>{outstandingAmount > 0 ? "Remaining" : "Change"}</div><strong>{formatCurrency(outstandingAmount > 0 ? outstandingAmount : Math.max(0, subtractCurrency(totalPaidAmount, calculations.grandTotal)))}</strong></div>
+    <dl className="grid gap-3 rounded-xl bg-beveren-50 p-4 text-gray-900 dark:bg-gray-700 dark:text-white sm:grid-cols-3">
+      <div>
+        <dt className="text-sm">Bill total</dt>
+        <dd className="text-xl font-semibold tabular-nums">{formatCurrency(calculations.grandTotal)}</dd>
+      </div>
+      <div>
+        <dt className="text-sm">Received</dt>
+        <dd className="text-xl font-semibold tabular-nums">{formatCurrency(totalPaidAmount)}</dd>
+      </div>
+      <div aria-live="polite">
+        <dt className="text-sm font-semibold">{outstandingAmount > 0 ? "Amount due" : invalidChange ? "Overpayment" : "Change due"}</dt>
+        <dd className="text-2xl font-bold tabular-nums">{formatCurrency(outstandingAmount > 0 ? outstandingAmount : changeDue)}</dd>
+      </div>
+    </dl>
+  );
+  const receiptAction = (
+    <button
+      type="button"
+      disabled={!receiptReady}
+      onClick={() => handlePrintInvoice(invoiceData)}
+      className="flex items-center gap-2 rounded-lg bg-beveren-600 px-4 py-2 font-semibold text-white hover:bg-beveren-700 disabled:opacity-50"
+    >
+      <Printer size={18} />
+      Reprint receipt
+    </button>
+  );
+  const completedInvoice = invoiceData && (
+    <div>
+      <p className="font-semibold">Invoice {invoiceData.name || invoiceData.id}</p>
+      {completedChange > 0 && <p className="text-lg font-bold">Change due {formatCurrency(completedChange)}</p>}
     </div>
   );
 
@@ -1237,31 +1264,13 @@ export default function PaymentDialog({
                         ? "Invoice Submitted Successfully!"
                         : "Payment Completed Successfully!"}
                     </p>
-                    <p className="text-sm opacity-75">
-                      Total: {formatCurrency(calculations.grandTotal)}
-                    </p>
+                    {completedInvoice}
                   </div>
                 </div>
 
                 {/* Action Buttons Row */}
                 <div className="flex flex-wrap gap-2 justify-center">
-                  {isAutoPrinting && (
-                    <div className="flex items-center space-x-2 text-blue-600 px-3 py-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                      <Loader2 size={16} className="animate-spin" />
-                      <span className="text-sm">Printing...</span>
-                    </div>
-                  )}
-
-                  <button
-                    className="flex items-center space-x-2 px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-                    title="Print"
-                    onClick={() => {
-                      handlePrintInvoice(invoiceData);
-                    }}
-                  >
-                    <Printer size={18} />
-                    <span>Print</span>
-                  </button>
+                  {receiptAction}
 
                   <button
                     className="flex items-center space-x-2 px-4 py-2 bg-blue-100 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/30 transition-colors"
@@ -1331,7 +1340,7 @@ export default function PaymentDialog({
                       Invoice Preview:
                     </h4>
                     <div className="border border-gray-300 dark:border-gray-600 rounded p-3 bg-gray-50 dark:bg-gray-700 max-h-64 overflow-y-auto">
-                      <DisplayPrintPreview invoice={invoiceData} />
+                      <DisplayPrintPreview invoice={invoiceData} onReady={setReceiptReady} />
                     </div>
                   </div>
                 )}
@@ -1618,22 +1627,8 @@ export default function PaymentDialog({
 
           {invoiceSubmitted ? (
             <div className="flex items-center space-x-3">
-              {isAutoPrinting && (
-                <div className="flex items-center space-x-2 text-blue-600">
-                  <Loader2 size={16} className="animate-spin" />
-                  <span className="text-sm">Printing...</span>
-                </div>
-              )}
-              <button
-                className="p-2 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg"
-                title="Print"
-                onClick={() => {
-                  handlePrintInvoice(invoiceData);
-                  navigate("/");
-                }}
-              >
-                <Printer size={20} />
-              </button>
+              {completedInvoice}
+              {receiptAction}
 
               <button
                 className={`p-2 rounded-lg ${
@@ -1822,7 +1817,7 @@ export default function PaymentDialog({
 
                       <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
                         <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-                          Subject: Your Invoice from ABS POS
+                          Subject: Your Invoice from ABC POS
                         </p>
                         <div className="text-sm text-gray-900 dark:text-white">
                           <div
@@ -2042,7 +2037,7 @@ export default function PaymentDialog({
                         <div className="text-sm text-gray-900 dark:text-white">
                           <p>Hi {sharingData.name || "Customer"}!</p>
                           <p className="mt-1">
-                            Thank you for your purchase at ABS POS.
+                            Thank you for your purchase at ABC POS.
                           </p>
                           <p className="mt-1">
                             Invoice Total:{" "}
@@ -2058,7 +2053,7 @@ export default function PaymentDialog({
                           await sendSMSMessage({
                             mobile_no: sharingData.phone,
                             customer_name: sharingData.name,
-                            message: `Thank you for your purchase at ABS POS.\nInvoice Total: ${formatCurrency(calculations.grandTotal)}\nThank you!`
+                            message: `Thank you for your purchase at ABC POS.\nInvoice Total: ${formatCurrency(calculations.grandTotal)}\nThank you!`
                           });
                           toast.success("SMS sent successfully!");
                           setSharingMode(null);
@@ -2368,7 +2363,7 @@ export default function PaymentDialog({
                   Print Format Preview:
                 </h5>
                 <div className="border border-gray-300 dark:border-gray-600 rounded p-2 bg-gray-50 dark:bg-gray-700">
-                  <DisplayPrintPreview invoice={invoiceData} />
+                  <DisplayPrintPreview invoice={invoiceData} onReady={setReceiptReady} />
                 </div>
               </div>
             ) : (
@@ -2376,7 +2371,7 @@ export default function PaymentDialog({
               <>
                 <div className="text-center mb-4">
                   <h4 className="font-bold text-lg text-gray-900 dark:text-white">
-                    ABS POS
+                    ABC POS
                   </h4>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
                     {isB2B ? "Sales Invoice" : "Sales Invoice"}
@@ -2412,7 +2407,7 @@ export default function PaymentDialog({
                       <div key={index} className="flex justify-between text-sm">
                         <div className="flex-1">
                           <p className="font-medium text-gray-900 dark:text-white">
-                            {item.name}
+                            {posDetails?.custom_item_display === "Item Code" ? item.item_code || item.id : item.name}
                           </p>
                           <p className="text-gray-600 dark:text-gray-400">
                             {item.quantity} x {formatCurrency(item.price)}

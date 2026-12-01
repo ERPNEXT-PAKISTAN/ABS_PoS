@@ -18,6 +18,7 @@ interface MobilePOSLayoutProps {
   items: MenuItem[]
   selectedCategory: string
   onCategoryChange: (category: string) => void
+  onSearchKeyPress?: (event: React.KeyboardEvent<HTMLInputElement>) => void
   searchQuery: string
   onSearchChange: (query: string) => void
   onScanBarcode?: () => void
@@ -34,6 +35,7 @@ export default function MobilePOSLayout({
   items,
   selectedCategory,
   onCategoryChange,
+  onSearchKeyPress,
   searchQuery,
   onSearchChange,
   onScanBarcode,
@@ -87,10 +89,10 @@ export default function MobilePOSLayout({
   const handleLogout = async () => {
     try {
       await logout()
-      window.location.href = "/abs_pos/login"
+      window.location.href = "/abc_pos/login"
     } catch (error) {
       console.error('Logout error:', error)
-      window.location.href = "/abs_pos/login"
+      window.location.href = "/abc_pos/login"
     }
   }
 
@@ -116,8 +118,8 @@ export default function MobilePOSLayout({
       <div className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center space-x-3">
-            <img src="/assets/klik_pos/icons/desktop_icons/subtle/pos.svg" alt="ABS POS" className="w-8 h-8 object-cover" />
-            <span className="font-bold text-beveren-600 dark:text-beveren-400">ABS POS</span>
+            <img src="/assets/klik_pos/icons/desktop_icons/subtle/pos.svg" alt="ABC POS" className="w-8 h-8 object-cover" />
+            <span className="font-bold text-beveren-600 dark:text-beveren-400">ABC POS</span>
             {scannerOnly && (
               <div className="bg-blue-600/90 text-white px-2 py-1 rounded-md text-xs font-medium">
                 <div className="flex items-center space-x-1">
@@ -245,6 +247,8 @@ export default function MobilePOSLayout({
                 type="text"
                 placeholder={t("SEARCH_PRODUCTS")}
                 value={searchQuery}
+                enterKeyHint="search"
+                onKeyDown={onSearchKeyPress}
                 onChange={(e) => onSearchChange(e.target.value)}
                 className="w-full pl-10 pr-12 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-beveren-500 focus:border-transparent bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
               />
@@ -311,6 +315,7 @@ export default function MobilePOSLayout({
           </div>
         ) : (
           <ProductGrid
+            showItemCode={posDetails?.custom_item_display === "Item Code"}
             items={items}
             onAddToCart={addToCart}
             isMobile={true}

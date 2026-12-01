@@ -30,11 +30,11 @@ def sync_desktop_layouts(icon, *children):
 			parent = next((
 				entry for entry in layout
 				if entry.get('icon_type') == 'App' and entry.get('name') != 'Open POS'
-				and (entry.get('app') == 'klik_pos' or entry.get('link') in ('/klik_pos', '/abs_pos/pos'))
+				and (entry.get('app') == 'klik_pos' or entry.get('link') in ('/klik_pos', '/abs_pos/pos', '/abc_pos/pos'))
 			), None)
 		changed = sync_layout_entry(layout, parent, icon, LAYOUT_ICON_FIELDS)
 		for child in children:
-			changed |= sync_layout_entry(layout, by_name.get(child.name), child, CHILD_ICON_FIELDS)
+			changed |= sync_layout_entry(layout, by_name.get(child.name) or (by_name.get('Klik POS') if child.name == 'ABC POS Workspace' else None), child, CHILD_ICON_FIELDS)
 
 		if changed:
 			frappe.db.set_value('Desktop Layout', name, 'layout', json.dumps(layout), update_modified=False)
@@ -73,20 +73,20 @@ def sync_site_branding():
 			if not is_new and doc.name != 'POS' and not frappe.db.exists('Desktop Icon', 'POS'):
 				rename_doc('Desktop Icon', doc.name, 'POS', ignore_permissions=True)
 				doc = frappe.get_doc('Desktop Icon', 'POS')
-			doc.label = 'POS'
+			doc.label = 'ABC POS'
 			doc.standard = 1
 			doc.link_type = 'External'
 			doc.link_to = None
-			doc.link = '/abs_pos/pos'
+			doc.link = '/abc_pos/pos'
 			doc.logo_url = launcher_icon
 			doc.icon_image = launcher_icon
-			if is_new and frappe.db.exists('Desktop Icon', doc.label):
-				doc.insert(ignore_permissions=True, set_name='ABS POS Launcher')
+			if is_new and frappe.db.exists('Desktop Icon', 'POS'):
+				doc.insert(ignore_permissions=True, set_name='ABC POS Launcher')
 			else:
 				doc.save(ignore_permissions=True)
 			# Frappe syncs the label to the document name on save.
-			if doc.label != 'POS':
-				doc.db_set('label', 'POS', update_modified=False)
+			if doc.label != 'ABC POS':
+				doc.db_set('label', 'ABC POS', update_modified=False)
 			if index == 0:
 				children = frappe.get_all(
 					'Desktop Icon',
@@ -98,21 +98,6 @@ def sync_site_branding():
 	if not (frappe.flags.in_install or frappe.flags.in_migrate):
 		return
 
-	business_name = frappe.db.get_single_value('ABS POS Settings', 'business_name')
-	if business_name in ('ABS PoS', 'KLiK PoS', 'Klik POS', 'KLIK POS'):
-		frappe.db.set_single_value('ABS POS Settings', 'business_name', 'ABS POS')
-
-	if frappe.db.exists('Workspace', 'Klik POS'):
-		doc = frappe.get_doc('Workspace', 'Klik POS')
-		if frappe.get_meta('Workspace').has_field('type') and not doc.get('type'):
-			doc.type = 'Workspace'
-		doc.title = 'ABS POS'
-		doc.content = (doc.content or '').replace('Klik POS', 'ABS POS').replace('ABS PoS', 'ABS POS')
-		for shortcut in doc.shortcuts:
-			if (shortcut.url or '').rstrip('/') == '/klik_pos':
-				shortcut.url = '/abs_pos/pos'
-			if (shortcut.url or '').rstrip('/') == '/abs_pos/pos':
-				shortcut.label = 'ABS POS'
-		doc.save(ignore_permissions=True)
-		if doc.label != 'ABS POS':
-			doc.db_set('label', 'ABS POS', update_modified=False)
+	business_name = frappe.db.get_single_value('ABC POS Settings', 'business_name')
+	if not business_name or business_name.casefold() in ('abs pos', 'klik pos'):
+		frappe.db.set_single_value('ABC POS Settings', 'business_name', 'ABC POS')

@@ -47,6 +47,7 @@ export default function InvoiceViewPage() {
   const { id } = useParams()
   const invoiceId = id ?? ""
 
+  const [receiptReady, setReceiptReady] = useState(false);
   const { invoice, isLoading, error } = useInvoiceDetails(invoiceId);
   const { statistics: customerStats, isLoading: statsLoading } = useCustomerStatistics(invoice?.customer || null);
   const { posDetails } = usePOSDetails();
@@ -311,18 +312,18 @@ export default function InvoiceViewPage() {
                 <div className="sr-only">
                              {/* @ts-expect-error just ignore */}
 
-                  <DisplayPrintPreview invoice={invoice} />
+                  <DisplayPrintPreview invoice={invoice} onReady={setReceiptReady} />
                 </div>
 
                 <button
-                  className="group relative p-2 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-all duration-200"
+                  type="button"
+                  disabled={!receiptReady}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700"
                   // @ts-expect-error just ignore
                   onClick={() => handlePrintInvoice(invoice)}
                 >
                   <Printer size={20} />
-                  <span className="absolute top-full left-1/2 transform -translate-x-1/2 mt-0.5 px-2 py-1 text-xs text-gray-600 dark:text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50">
-                    Print Invoice
-                  </span>
+                  <span>{invoice.status === "Draft" ? "Print invoice" : "Reprint receipt"}</span>
                 </button>
 
                 <button

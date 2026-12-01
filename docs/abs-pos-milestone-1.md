@@ -1,14 +1,14 @@
-# ABS POS foundation — milestone 1
+# ABC POS foundation — milestone 1
 
 ## Delivery
 
 The internal Frappe package remains `klik_pos`, preserving the existing installation and license notices. ABS display branding is configurable. The original project remains the Git upstream.
 
-- Local POS: `http://127.0.0.1/abs_pos/pos`
-- Setup and readiness: `http://127.0.0.1/abs_pos/setup`
-- Native branding document: `http://127.0.0.1/desk/abs-pos-settings`
+- Local POS: `http://127.0.0.1/abc_pos/pos`
+- Setup and readiness: `http://127.0.0.1/abc_pos/setup`
+- Native branding document: `http://127.0.0.1/desk/abc-pos-settings`
 - Company, warehouse, currency, payment methods, cashiers, discount/rate/write-off flags and print format remain native ERPNext Company/POS Profile configuration. Setup links to those forms; it does not silently change an operational counter.
-- Receipt footer applies to the new ABS Thermal Receipt format. Existing customer print formats are preserved; select ABS Thermal Receipt in the POS Profile to use it. Custom formats need their own equivalent field rendering.
+- Receipt footer applies to the new ABC Thermal Receipt format. Existing customer print formats are preserved; select ABC Thermal Receipt in the POS Profile to use it. Custom formats need their own equivalent field rendering.
 
 ## Optional ZATCA
 
@@ -24,7 +24,7 @@ Cashier rates are recalculated from the configured selling Item Price when the p
 
 ## Duplicate protection and recovery
 
-Each cart has an ID and a bound POS Profile; checkout persists a stable request ID and the exact payload. The server's separate ABS Checkout Request table serializes identical requests using a MariaDB row lock until transaction commit. Successful response and invoice are committed together. Same-ID/different-payload requests are rejected. Failed transactions roll back so they can be corrected and retried.
+Each cart has an ID and a bound POS Profile; checkout persists a stable request ID and the exact payload. The server's separate ABC Checkout Request table serializes identical requests using a MariaDB row lock until transaction commit. Successful response and invoice are committed together. Same-ID/different-payload requests are rejected. Failed transactions roll back so they can be corrected and retried.
 
 The existing client cart persistence is retained but namespaced by cashier/profile. Session identity is verified before restoration. An uncertain checkout retains its exact request and offers Retry original checkout. Completed carts are cleared on recovery using their cart ID, while the submitted invoice remains available in history. Device storage is required; storage failure blocks recovery.
 
@@ -62,7 +62,7 @@ The full-site migration reached an unrelated Analytics Studio after_migrate hook
 
 ## ABS URLs and launcher
 
-The React router uses `/abs_pos`. Old `/klik_pos` URLs redirect to the matching ABS route, preserving query parameters. Assets, APIs and the installed Python package intentionally remain under `klik_pos`. The desktop branding hook updates only this app's icon and retains its role restrictions, visibility and position. It runs after installation/migration and when branding is saved. The PWA manifest now starts at `/abs_pos/pos`. Existing installed browser shortcuts may need a refresh or reinstall to pick up manifest branding.
+The React router uses `/abc_pos`. Old `/abs_pos` and `/klik_pos` URLs redirect to the matching ABS route, preserving query parameters. Assets, APIs and the installed Python package intentionally remain under `klik_pos`. The desktop branding hook updates only this app's icon and retains its role restrictions, visibility and position. It runs after installation/migration and when branding is saved. The PWA manifest now starts at `/abc_pos/pos`. Existing installed browser shortcuts may need a refresh or reinstall to pick up manifest branding.
 
 ## Item invoice history
 

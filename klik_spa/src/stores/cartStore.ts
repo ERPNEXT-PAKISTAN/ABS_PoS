@@ -135,11 +135,15 @@ export const useCartStore = create<CartState>()(
             }
           }
 
-          const newCartItems = [...state.cartItems, { ...item, price: finalPrice, quantity }];
+          const current = get();
+          if (current.cartId !== state.cartId || current.profileName !== state.profileName ||
+              current.selectedCustomer?.id !== state.selectedCustomer?.id) return;
 
-          set((state) => ({
-            cartItems: newCartItems
-          }));
+          if (current.cartItems.some(cartItem => cartItem.id === item.id)) {
+            await current.addToCartWithQuantity(item, quantity);
+            return;
+          }
+          set({ cartItems: [...current.cartItems, { ...item, price: finalPrice, quantity }] });
 
           // Apply pricing rules after adding item
           const stateAfterAdd = get();

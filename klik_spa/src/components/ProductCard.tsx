@@ -8,10 +8,11 @@ interface ProductCardProps {
   item: MenuItem
   onAddToCart: (item: MenuItem) => void
   isMobile?: boolean
+  showItemCode?: boolean
   scannerOnly?: boolean
 }
 
-export default function ProductCard({ item, onAddToCart, isMobile = false, scannerOnly = false }: ProductCardProps) {
+export default function ProductCard({ item, onAddToCart, isMobile = false, showItemCode = false, scannerOnly = false }: ProductCardProps) {
   // const { t } = useI18n()
   const isOutOfStock = item.available <= 0
   const isDisabled = isOutOfStock || scannerOnly
@@ -33,7 +34,7 @@ return (
         {item.image ? (
           <img
             src={item.image}
-            alt={item.name}
+            alt={showItemCode ? item.id : item.name}
             className={`w-full object-cover ${isMobile ? "h-24" : "h-32"}`}
             crossOrigin="anonymous"
           />
@@ -71,8 +72,8 @@ return (
       <div className={`${isMobile ? "p-2 h-12" : "p-3 h-16"} flex flex-col justify-between`}>
         <div>
           <h3 className={`font-semibold text-gray-900 dark:text-white truncate ${isMobile ? "text-xs" : "text-sm"}`}>
-            {item.name}
-			{item.name_arabic && <span className="block text-xs text-gray-500 dark:text-gray-400" dir="rtl">{item.name_arabic}</span>}
+            {showItemCode ? item.id : item.name}
+			{!showItemCode && item.name_arabic && <span className="block text-xs text-gray-500 dark:text-gray-400" dir="rtl">{item.name_arabic}</span>}
           </h3>
         </div>
         <div className="flex items-center justify-between">

@@ -162,11 +162,11 @@ def context(item_code, uom=None):
 		blockers.append(tax['message'])
 	key = policy_key(profile.company, item_code, price_list, uom)
 	policy = None
-	if frappe.has_permission('ABS Item Pricing Policy','read') and frappe.db.exists('ABS Item Pricing Policy',key):
-		p = frappe.get_doc('ABS Item Pricing Policy',key);p.check_permission('read')
+	if frappe.has_permission('ABC Item Pricing Policy','read') and frappe.db.exists('ABC Item Pricing Policy',key):
+		p = frappe.get_doc('ABC Item Pricing Policy',key);p.check_permission('read')
 		policy = {k:p.get(k) for k in ['markup_percentage','cost_basis','manual_cost','modified']}
 	item_price_permission = 'write' if current_price else 'create'
-	can_save = bool(is_manager() and frappe.has_permission('ABS Item Pricing Policy','write') and frappe.has_permission('ABS Item Pricing Policy','create') and frappe.has_permission('Item Price',item_price_permission) and not blockers)
+	can_save = bool(is_manager() and frappe.has_permission('ABC Item Pricing Policy','write') and frappe.has_permission('ABC Item Pricing Policy','create') and frappe.has_permission('Item Price',item_price_permission) and not blockers)
 	return {'item_code':item.name,'item_name':item.item_name,'company':profile.company,'profile':profile.name,'currency':currency,'stock_uom':item.stock_uom,
 		'uoms':[{'uom':name,'factor':str(factor)} for name,factor in uoms.items()], 'uom':uom,'factor':str(uoms[uom]),
 		'purchases':purchases,'price_list':price_list,'price_list_currency':price_list_currency,'current_price':current_price,
@@ -223,7 +223,7 @@ def save_item_price(item_code, snapshot, uom=None, cost_basis='Latest purchase',
 		doc.item_code = item_code;doc.price_list = c['price_list'];doc.uom = c['uom'];doc.valid_from = today()
 	doc.price_list_rate = c['quote']['selling_price']
 	doc.save()
-	p = frappe.get_doc('ABS Item Pricing Policy',c['policy_key']) if frappe.db.exists('ABS Item Pricing Policy',c['policy_key']) else frappe.new_doc('ABS Item Pricing Policy')
+	p = frappe.get_doc('ABC Item Pricing Policy',c['policy_key']) if frappe.db.exists('ABC Item Pricing Policy',c['policy_key']) else frappe.new_doc('ABC Item Pricing Policy')
 	p.update({'company':c['company'],'item':item_code,'price_list':c['price_list'],'uom':c['uom'],
 		'markup_percentage':number(markup_percentage),'cost_basis':cost_basis,'manual_cost':number(manual_cost),
 		'company_currency':c['currency'],'saved_price':c['quote']['selling_price'],'item_price':doc.name})

@@ -28,8 +28,8 @@ class TestBrandingInstall(unittest.TestCase):
 		sync_site_branding()
 		self.frappe.new_doc.assert_called_once_with('Desktop Icon')
 		self.rename_doc.assert_not_called()
-		self.assertEqual(doc.label, 'POS')
-		self.assertEqual(doc.link, '/abs_pos/pos')
+		self.assertEqual(doc.label, 'ABC POS')
+		self.assertEqual(doc.link, '/abc_pos/pos')
 		doc.save.assert_called_once_with(ignore_permissions=True)
 
 	def test_existing_icon_is_renamed_through_frappe(self):
@@ -44,7 +44,7 @@ class TestBrandingInstall(unittest.TestCase):
 		self.rename_doc.assert_called_once_with(
 			'Desktop Icon', 'Existing Icon', 'POS', ignore_permissions=True
 		)
-		self.assertEqual(renamed.label, 'POS')
+		self.assertEqual(renamed.label, 'ABC POS')
 		renamed.save.assert_called_once_with(ignore_permissions=True)
 
 	def test_new_icon_retains_pos_label_when_docname_is_taken(self):
@@ -58,8 +58,8 @@ class TestBrandingInstall(unittest.TestCase):
 
 		sync_site_branding()
 
-		self.assertEqual(doc.label, 'POS')
-		doc.insert.assert_called_once_with(ignore_permissions=True, set_name='ABS POS Launcher')
+		self.assertEqual(doc.label, 'ABC POS')
+		doc.insert.assert_called_once_with(ignore_permissions=True, set_name='ABC POS Launcher')
 
 	def test_saved_layout_updates_launcher_in_place(self):
 		icon = frappe._dict(name='POS', label='POS', app='klik_pos', icon_type='App', standard=1)

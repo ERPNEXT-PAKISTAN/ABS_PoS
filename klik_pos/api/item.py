@@ -5,7 +5,7 @@ from erpnext.stock.utils import get_stock_balance
 from frappe import _
 
 from klik_pos.api.sales_invoice import get_current_pos_opening_entry
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.abc_pos.utils import get_current_pos_profile
 
 
 def get_price_list_with_customer_priority(customer=None):
@@ -362,7 +362,7 @@ def get_item_by_barcode(barcode: str):
 
 
 @frappe.whitelist()
-def get_item_by_identifier(code: str):
+def get_item_by_identifier(code: str, allow_missing: int = 0):
 	"""Resolve an item by barcode, batch number or serial number.
 	Returns same structure as get_item_by_barcode."""
 	try:
@@ -422,6 +422,8 @@ def get_item_by_identifier(code: str):
 				matched_value = code
 
 		if not item_row:
+			if frappe.utils.cint(allow_missing):
+				return None
 			frappe.throw(_("Item not found for identifier: {0}").format(code))
 
 		item_code = item_row[0].get("item_code")
@@ -434,6 +436,7 @@ def get_item_by_identifier(code: str):
 
 		return {
 			"item_code": item_code,
+			"stock_uom": item_doc.stock_uom,
 			"item_name": item_doc.item_name or item_code,
 			"description": item_doc.description or "",
 			"item_group": item_doc.item_group or "General",

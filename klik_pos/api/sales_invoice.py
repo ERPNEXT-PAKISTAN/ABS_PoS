@@ -7,7 +7,7 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice
 from frappe import _
 from frappe.utils import flt
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.abc_pos.utils import get_current_pos_profile
 
 # Performance optimization: Cache frequently accessed data
 _cached_company_data = {}
@@ -384,8 +384,9 @@ def get_invoice_details(invoice_id):
 	try:
 		invoice = frappe.get_doc("Sales Invoice", invoice_id)
 		from klik_pos.api.access import require_invoice
-		require_invoice(invoice)
+		profile = require_invoice(invoice)
 		invoice_data = invoice.as_dict()
+		invoice_data["print_format"] = profile.get("custom_pos_printformat") or "Thermal Printer PF"
 
 		# Get items with return data
 		items = _get_invoice_items_with_returns(invoice_id, invoice.customer)

@@ -84,10 +84,10 @@ export default function MenuGrid({
   const handleLogout = async () => {
     try {
       await logout()
-      window.location.href = "/abs_pos/login"
+      window.location.href = "/abc_pos/login"
     } catch (error) {
       console.error('Logout error:', error)
-      window.location.href = "/abs_pos/login"
+      window.location.href = "/abc_pos/login"
     }
   }
 
@@ -263,6 +263,7 @@ export default function MenuGrid({
           </div>
         ) : (
           <ProductGrid
+            showItemCode={posDetails?.custom_item_display === "Item Code"}
             items={items}
             onAddToCart={onAddToCart}
             scannerOnly={scannerOnly}

@@ -1,8 +1,8 @@
 {
-  "name": "ABS POS",
-  "short_name": "ABS POS",
-  "description": "ABS Point of Sale",
-  "start_url": "/abs_pos/pos",
+  "name": "ABC POS",
+  "short_name": "ABC POS",
+  "description": "ABC Point of Sale",
+  "start_url": "/abc_pos/pos",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#2E7D32",
@@ -21,5 +21,5 @@
   ],
   "lang": "en",
   "dir": "auto",
-  "scope": "/abs_pos/"
+  "scope": "/abc_pos/"
 }

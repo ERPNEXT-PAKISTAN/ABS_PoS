@@ -4,7 +4,7 @@ import frappe
 from frappe.core.doctype.sms_settings.sms_settings import send_sms
 from frappe.utils import fmt_money, now
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.abc_pos.utils import get_current_pos_profile
 
 
 @frappe.whitelist()

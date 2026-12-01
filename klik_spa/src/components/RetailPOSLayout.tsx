@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useProducts } from "../hooks/useProducts"
 import { usePOSDetails } from "../hooks/usePOSProfile"
 
@@ -9,7 +9,6 @@ import OrderSummary from "./OrderSummary"
 import MobilePOSLayout from "./MobilePOSLayout"
 import LoadingSpinner from "./LoadingSpinner"
 import BarcodeScannerModal from "./BarcodeScanner"
-import { useBarcodeScanner } from "../hooks/useBarcodeScanner"
 import type { MenuItem, GiftCoupon } from "../../types"
 import { useMediaQuery } from "../hooks/useMediaQuery"
 import { useCartStore } from "../stores/cartStore"
@@ -25,10 +24,13 @@ export default function RetailPOSLayout() {
   const [identifierItemId, setIdentifierItemId] = useState<string | null>(null)
 
   // Debounce timer ref for search
+  const scanQueue = useRef(Promise.resolve())
+  const searchValue = useRef("")
+  const searchRevision = useRef(0)
   const searchDebounceRef = useRef<NodeJS.Timeout | null>(null)
 
   // Use cart store instead of local state
-  const { cartItems, addToCart, updateQuantity, removeItem, clearCart } = useCartStore()
+  const { cartItems, addToCart, addToCartWithQuantity, updateQuantity, removeItem, clearCart } = useCartStore()
 
   // Use professional data management with pagination
   const {
@@ -67,75 +69,6 @@ export default function RetailPOSLayout() {
 
     addItemToCart(item)
   }
-
-  // Helpers for scale barcodes
-  const parseScaleBarcode = useCallback((raw: string) => {
-    if (!scalePrefix || !raw.startsWith(scalePrefix)) return { isScale: false as const }
-
-    // Expect EAN-13 style: [7 digits item][5 digits weight][1 digit check]
-    // Example: 9900001 00760 6
-    if (!/^\d{12,13}$/.test(raw)) {
-      return { isScale: false as const }
-    }
-
-    const base = raw.substring(0, 7)
-    // If 13 digits: last is check digit; if 12 while typing, skip validation
-    const hasCheck = raw.length >= 13
-    const body12 = raw.substring(0, 12)
-    const check = hasCheck ? raw.substring(12, 13) : null
-
-    // Extract 5-digit weight block (positions 7..11)
-    const qtyBlock = body12.substring(7, 12)
-    if (!/^\d{5}$/.test(qtyBlock)) {
-      return { isScale: false as const }
-    }
-
-    // Optional check-digit validation (EAN-13 mod10)
-    if (hasCheck) {
-      const computeEAN13 = (digits12: string): string => {
-        let sum = 0
-        for (let i = 0; i < 12; i++) {
-          const n = parseInt(digits12.charAt(i), 10)
-          sum += (i % 2 === 0) ? n : n * 3
-        }
-        const mod = sum % 10
-        return mod === 0 ? '0' : String(10 - mod)
-      }
-      const expected = computeEAN13(body12)
-      if (expected !== check) {
-        // Invalid check digit - continue parsing
-      }
-    }
-
-    // Convert qtyBlock to decimal weight.
-    // For scale labels using grams in 5 digits (e.g., 00760 = 760g),
-    // convert to kilograms with two decimals: 00760 -> 0.76 (divide by 1000)
-    const qtyNum = parseInt(qtyBlock, 10)
-    const qty = qtyNum / 1000
-    if (Number.isNaN(qty) || qty <= 0) return { isScale: false as const }
-
-    return { isScale: true as const, baseBarcode: base, quantity: qty }
-  }, [scalePrefix])
-
-  const addOrIncreaseWithQuantity = useCallback(async (item: MenuItem, quantity: number) => {
-    const existingItem = cartItems.find((cartItem) => cartItem.id === item.id)
-    if (existingItem) {
-      updateQuantity(item.id, existingItem.quantity + quantity)
-    } else {
-      // Add to cart first (async), then set exact quantity to avoid initial qty=1
-      await addToCart({
-        id: item.id,
-        name: item.name,
-        category: item.category,
-        price: item.price,
-        image: item.image,
-        available: item.available,
-        uom: item.uom,
-        item_code: item.id,
-      })
-      updateQuantity(item.id, quantity)
-    }
-  }, [cartItems, updateQuantity, addToCart])
 
   // Separate function for adding items to cart (used by both click and barcode)
   const addItemToCart = (item: MenuItem) => {
@@ -188,25 +121,11 @@ export default function RetailPOSLayout() {
     setAppliedCoupons(appliedCoupons.filter((coupon) => coupon.code !== couponCode))
   }
 
-  // Barcode scanning functionality - moved after handleAddToCart is defined
-  const { scanBarcode } = useBarcodeScanner(addItemToCart)
-
-  const handleBarcodeDetected = useCallback(async (barcode: string) => {
-    const success = await scanBarcode(barcode)
-    if (success) {
-      setShowScanner(false)
-    }
-  }, [scanBarcode])
-
   // Handle search input for both product search and barcode scanning
   const handleSearchInput = (query: string) => {
+    searchRevision.current += 1
+    searchValue.current = query
     setLocalSearchQuery(query)
-
-    // If input looks like a barcode (numeric-only, 8+ digits),
-    // it might be from a hardware scanner (reduced false positives)
-    if (useScannerOnly && query.length >= 8 && /^[0-9]+$/.test(query)) {
-      console.log('Potential barcode input detected:', query)
-    }
 
     // Manage pinning behavior for scale barcodes while typing
     const isScaleTyping = !!scalePrefix &&
@@ -246,153 +165,111 @@ export default function RetailPOSLayout() {
     }
   }
 
-  // Handle Enter key for barcode processing
-  const handleSearchKeyPress = async (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && localSearchQuery.trim()) {
-      e.preventDefault()
+  const queueScan = (code: string, scanOnly: boolean) => {
+    const revision = searchRevision.current
+    const { cartId, profileName } = useCartStore.getState()
+    const cartIsCurrent = () => {
+      const current = useCartStore.getState()
+      return current.cartId === cartId && current.profileName === profileName
+    }
 
-      // First: handle scale barcodes regardless of scanner-only setting
-      if (/^[0-9]+$/.test(localSearchQuery) && scalePrefix && localSearchQuery.startsWith(scalePrefix)) {
-        const raw = localSearchQuery.trim()
+    scanQueue.current = scanQueue.current.then(async () => {
+      if (!cartIsCurrent()) return
 
-        // Enforce presence of single check digit (total 13 digits) for scale barcodes
-        if (raw.length !== 13) {
-          toast.error('Scale barcode must be 13 digits including check digit')
+      let identifier = code
+      let quantity = 1
+      if (scalePrefix && /^\d+$/.test(code) && code.startsWith(scalePrefix)) {
+        const digits = [...code].map(Number)
+        const sum = digits.slice(0, 12).reduce((total, digit, index) => total + digit * (index % 2 ? 3 : 1), 0)
+        quantity = Number(code.slice(7, 12)) / 1000
+        if (digits.length !== 13 || (10 - sum % 10) % 10 !== digits[12] || quantity <= 0) {
+          toast.error("Invalid scale barcode. Check the label and scan again.")
           return
         }
-
-        // Validate EAN-13 check digit strictly before proceeding
-        const body12 = raw.substring(0, 12)
-        const providedCheck = raw.substring(12, 13)
-        const computeEAN13 = (digits12: string): string => {
-          let sum = 0
-          for (let i = 0; i < 12; i++) {
-            const n = parseInt(digits12.charAt(i), 10)
-            sum += (i % 2 === 0) ? n : n * 3
-          }
-          const mod = sum % 10
-          return mod === 0 ? '0' : String(10 - mod)
-        }
-        const expectedCheck = computeEAN13(body12)
-        if (expectedCheck !== providedCheck) {
-          toast.error('Invalid scale barcode check digit')
-          return
-        }
-
-        const parsed = parseScaleBarcode(raw)
-        if (parsed.isScale) {
-          const base = parsed.baseBarcode
-          const qty = parsed.quantity
-
-          const item = menuItems.find(mi => mi.id === base || (mi.barcode && mi.barcode === base))
-          if (item) {
-            await addOrIncreaseWithQuantity(item, qty)
-            setLocalSearchQuery('')
-            setPinnedItemId(null)
-            return
-          }
-
-          // Fallback: resolve item by identifier via API, then add with correct qty
-          try {
-            const res = await fetch(`/api/method/klik_pos.api.item.get_item_by_identifier?code=${encodeURIComponent(base)}`)
-            const data = await res.json()
-            if (data?.message?.item_code) {
-              const fetched: MenuItem = {
-                id: data.message.item_code,
-                name: data.message.item_name || data.message.item_code,
-                category: data.message.item_group || 'General',
-                price: data.message.price || 0,
-                available: data.message.available || 0,
-                image: data.message.image,
-                sold: 0,
-                uom: data.message.stock_uom,
-              }
-              await addOrIncreaseWithQuantity(fetched, qty)
-            }
-          } catch {
-            // ignore
-          }
-          setLocalSearchQuery('')
-          setPinnedItemId(null)
-          return
-        }
+        identifier = code.slice(0, 7)
       }
 
-      // Non-scale numeric barcode: only process automatically in scanner-only mode
-      if (useScannerOnly && /^[0-9]+$/.test(localSearchQuery)) {
-        console.log('Processing as barcode:', localSearchQuery)
-        handleBarcodeDetected(localSearchQuery.trim())
-        setLocalSearchQuery('')
-        setPinnedItemId(null)
+      const params = new URLSearchParams({ code: identifier, allow_missing: "1" })
+      const response = await fetch(`/api/method/klik_pos.api.item.get_item_by_identifier?${params}`)
+      if (!response.ok) throw new Error("Identifier lookup failed")
+      const { message } = await response.json()
+      if (!cartIsCurrent()) return
+
+      // Scale installations can use the seven-digit base as the exact item code.
+      const localItem = identifier !== code ? menuItems.find(item => item.id === identifier) : undefined
+      if (!message?.item_code && !localItem) {
+        if (scanOnly) toast.error(`No item found for barcode ${code}`)
         return
       }
 
-      // Regular search - trigger server-side search on Enter
-      console.log('Processing as product search:', localSearchQuery)
-      searchProducts(localSearchQuery.trim())
+      const item = !localItem || message?.item_code ? {
+        id: message.item_code,
+        item_code: message.item_code,
+        name: message.item_name || message.item_code,
+        category: message.item_group || "General",
+        price: message.price ?? 0,
+        available: message.available ?? 0,
+        image: message.image,
+        uom: message.stock_uom,
+      } : { ...localItem, item_code: localItem.id }
 
-      // Additionally try resolving batch/serial on Enter for user convenience
-      ;(async () => {
-        try {
-          const res = await fetch(`/api/method/klik_pos.api.item.get_item_by_identifier?code=${encodeURIComponent(localSearchQuery.trim())}`)
-          const data = await res.json()
-          console.log('Batch/Serial lookup result:', data)
-          if (data?.message?.item_code) {
-            const item = {
-              id: data.message.item_code,
-              name: data.message.item_name || data.message.item_code,
-              category: data.message.item_group || 'General',
-              price: data.message.price || 0,
-              available: data.message.available || 0,
-              image: data.message.image,
-              sold: 0,
-            } as MenuItem
-            addOrIncreaseWithQuantity(item, 1)
-            // Pre-select batch or serial if matched
-            const matchedType = data.message.matched_type
-            const matchedValue = data.message.matched_value
-            if (matchedType === 'batch') {
-              window.dispatchEvent(new CustomEvent('cart:setBatchForItem', { detail: { itemCode: item.id, batchId: matchedValue } }))
-            } else if (matchedType === 'serial') {
-              window.dispatchEvent(new CustomEvent('cart:setSerialForItem', { detail: { itemCode: item.id, serialNo: matchedValue } }))
-            }
-            setLocalSearchQuery('')
-            setPinnedItemId(null)
-          }
-        } catch {
-          // ignore
-        }
-      })()
-    }
+      // Read the latest quantity so consecutive scans each add their own quantity.
+      const previous = useCartStore.getState().cartItems.find(line => line.id === item.id)?.quantity ?? 0
+      await addToCartWithQuantity(item, quantity)
+      if (!cartIsCurrent()) return
+      const updated = useCartStore.getState().cartItems.find(line => line.id === item.id)?.quantity ?? 0
+      if (updated <= previous) return
+
+      if (message?.matched_type === "batch") {
+        window.dispatchEvent(new CustomEvent("cart:setBatchForItem", { detail: { itemCode: item.id, batchId: message.matched_value } }))
+      } else if (message?.matched_type === "serial") {
+        window.dispatchEvent(new CustomEvent("cart:setSerialForItem", { detail: { itemCode: item.id, serialNo: message.matched_value } }))
+      }
+
+      if (!scanOnly && searchRevision.current === revision) handleSearchInput("")
+    }).catch(() => {
+      toast.error("Could not look up the item. Try scanning again.")
+    })
   }
 
-  // Auto-process barcode after a short delay (for hardware scanners)
+  const closeScanner = () => {
+    setShowScanner(false)
+    if (!isMobile) requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[data-pos-search]")?.focus())
+  }
+
+  const handleBarcodeDetected = (barcode: string) => {
+    closeScanner()
+    queueScan(barcode.trim(), true)
+  }
+
+  const submitSearch = (raw: string) => {
+    const code = raw.trim()
+    if (!code) return
+
+    const scanOnly = useScannerOnly || /^\d+$/.test(code)
+    if (scanOnly) handleSearchInput("")
+    queueScan(code, scanOnly)
+  }
+
+  const handleSearchKeyPress = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || event.repeat) return
+    event.preventDefault()
+    submitSearch(event.currentTarget.value)
+  }
+
+  // Scanner-only counters also support hardware configured without an Enter suffix.
+  const submitSearchRef = useRef(submitSearch)
   useEffect(() => {
-    if (!useScannerOnly) return
+    submitSearchRef.current = submitSearch
+  })
 
+  useEffect(() => {
+    if (!useScannerOnly || !/^\d{8,}$/.test(localSearchQuery)) return
     const timer = setTimeout(() => {
-      if (localSearchQuery.length >= 8 && /^[0-9]+$/.test(localSearchQuery)) {
-        const parsed = parseScaleBarcode(localSearchQuery.trim())
-        if (parsed.isScale) {
-          const base = parsed.baseBarcode
-          const qty = parsed.quantity
-          const item = menuItems.find(mi => mi.id === base || (mi.barcode && mi.barcode === base))
-          if (item) {
-            addOrIncreaseWithQuantity(item, qty)
-            setLocalSearchQuery('')
-            setPinnedItemId(null)
-            return
-          }
-        }
-        console.log('Auto-processing potential barcode:', localSearchQuery)
-        handleBarcodeDetected(localSearchQuery.trim())
-        setLocalSearchQuery('')
-        setPinnedItemId(null)
-      }
-    }, 500) // Wait 500ms after last input
-
+      if (searchValue.current === localSearchQuery) submitSearchRef.current(localSearchQuery)
+    }, 500)
     return () => clearTimeout(timer)
-  }, [localSearchQuery, handleBarcodeDetected, useScannerOnly, menuItems, parseScaleBarcode, addOrIncreaseWithQuantity])
+  }, [localSearchQuery, useScannerOnly])
 
   // Resolve item by batch/serial/barcode while typing to show in results list (non-blocking)
   useEffect(() => {
@@ -404,7 +281,7 @@ export default function RetailPOSLayout() {
     let cancelled = false
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/method/klik_pos.api.item.get_item_by_identifier?code=${encodeURIComponent(localSearchQuery.trim())}`)
+        const res = await fetch(`/api/method/klik_pos.api.item.get_item_by_identifier?allow_missing=1&code=${encodeURIComponent(localSearchQuery.trim())}`)
         const data = await res.json()
         if (!cancelled && data?.message?.item_code) {
           setIdentifierItemId(data.message.item_code)
@@ -564,6 +441,7 @@ export default function RetailPOSLayout() {
           onCategoryChange={setSelectedCategory}
           searchQuery={localSearchQuery}
           onSearchChange={handleSearchInput}
+          onSearchKeyPress={handleSearchKeyPress}
           onScanBarcode={() => setShowScanner(true)}
           scannerOnly={useScannerOnly}
           hasMore={hasMore && !serverSearchQuery}
@@ -574,7 +452,7 @@ export default function RetailPOSLayout() {
         />
         <BarcodeScannerModal
           isOpen={showScanner}
-          onClose={() => setShowScanner(false)}
+          onClose={closeScanner}
           onBarcodeDetected={handleBarcodeDetected}
         />
       </>
@@ -631,7 +509,7 @@ export default function RetailPOSLayout() {
       {/* Barcode Scanner Modal */}
       <BarcodeScannerModal
         isOpen={showScanner}
-        onClose={() => setShowScanner(false)}
+        onClose={closeScanner}
         onBarcodeDetected={handleBarcodeDetected}
       />
     </>

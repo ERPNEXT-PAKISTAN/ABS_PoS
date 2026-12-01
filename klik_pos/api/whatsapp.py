@@ -4,7 +4,7 @@ import frappe
 from frappe.utils import fmt_money, now
 
 from klik_pos.api.whatsap.utils import send_whatsapp_message
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.abc_pos.utils import get_current_pos_profile
 
 
 def _send_invoice_whatsapp(invoice_name=None, mobile_no=None, message=None, customer_name=None):

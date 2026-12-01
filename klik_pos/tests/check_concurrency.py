@@ -50,7 +50,7 @@ def main():
 	finally:
 		connect()
 		key = hashlib.sha256(f'Administrator:{request_id}'.encode()).hexdigest()
-		frappe.db.delete('ABS Checkout Request', {'name': key})
+		frappe.db.delete('ABC Checkout Request', {'name': key})
 		frappe.db.commit()
 		frappe.destroy()
 

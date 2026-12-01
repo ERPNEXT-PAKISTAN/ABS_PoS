@@ -3230,7 +3230,7 @@ export default function OrderSummary({
                           isMobile ? "text-base" : "text-sm"
                         } truncate`}
                       >
-                        {item.name}
+                        {posDetails?.custom_item_display === "Item Code" ? item.item_code || item.id : item.name}
                       </h4>
                       <p
                         className={`text-gray-500 dark:text-gray-400 capitalize font-medium ${

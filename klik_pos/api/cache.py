@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from klik_pos.klik_pos.utils import clear_pos_profile_cache
+from klik_pos.abc_pos.utils import clear_pos_profile_cache
 
 
 @frappe.whitelist()

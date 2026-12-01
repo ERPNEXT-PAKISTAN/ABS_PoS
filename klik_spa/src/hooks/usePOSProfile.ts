@@ -130,6 +130,7 @@ export type POSDetails = {
   custom_delivery_required?: number;
   allow_discount_change?: boolean;
   allow_rate_change?: boolean;
+  custom_item_display?: "Item Name" | "Item Code";
   custom_allow_credit_sales?: boolean;
   // extend with any other server-provided fields as needed
   [key: string]: unknown;

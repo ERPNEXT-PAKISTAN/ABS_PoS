@@ -51,7 +51,7 @@ def get_current_user_info():
 		user_doc = frappe.get_doc("User", user)
 
 		# Get current POS profile
-		from klik_pos.klik_pos.utils import get_current_pos_profile
+		from klik_pos.abc_pos.utils import get_current_pos_profile
 
 		pos_profile = get_current_pos_profile()
 

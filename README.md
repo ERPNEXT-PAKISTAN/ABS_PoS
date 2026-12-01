@@ -1,6 +1,6 @@
-# ABS POS
+# ABC POS
 
-ABS POS is a point-of-sale app for Frappe and ERPNext v16, maintained in [ERPNEXT-PAKISTAN/ABS_PoS](https://github.com/ERPNEXT-PAKISTAN/ABS_PoS). It is based on [KLiK PoS](https://github.com/Beveren-Software-Inc/KLiK_PoS). The repository name is `ABS_PoS`; the internal Frappe app, Python package and bench directory are still named **`klik_pos`**.
+ABC POS is a point-of-sale app for Frappe and ERPNext v16, maintained in [ERPNEXT-PAKISTAN/ABS_PoS](https://github.com/ERPNEXT-PAKISTAN/ABS_PoS). It is based on [KLiK PoS](https://github.com/Beveren-Software-Inc/KLiK_PoS). The repository name is `ABS_PoS`; the internal Frappe app, Python package and bench directory are still named **`klik_pos`**.
 
 ## What is included
 
@@ -10,7 +10,7 @@ ABS POS is a point-of-sale app for Frappe and ERPNext v16, maintained in [ERPNEX
 - Material Transfer from the item Stock tab. Authorized users can select warehouses, quantity, remarks and required batch or serial numbers, then create and submit an ERPNext Stock Entry.
 - Customer, address, item, item group and UOM Arabic fields, with bilingual customer details in POS.
 - Sales dashboard, item-wise POS sales table and links to ERPNext reports.
-- ABS branding and setup, POS Profile configuration and selectable Sales Invoice print formats.
+- ABC branding and setup, POS Profile configuration and selectable Sales Invoice print formats.
 
 The calculator rounds the selling price it saves to the nearest whole currency unit. See [item pricing](docs/item-pricing.md) for the calculation, permissions and tax handling.
 
@@ -20,7 +20,7 @@ The calculator rounds the selling price it saves to the nearest whole currency u
 - Git and the Python, Node.js and Yarn environment required by that bench.
 - Access to the bench and a site backup before installation or update. On production systems, schedule the update and process reload appropriately.
 
-The optional ZATCA integration is separate. ABS POS can be installed without it; installing ABS POS alone does not establish ZATCA compliance. Test onboarding, invoice reporting, returns and print formats separately for each Saudi deployment. See [deployment and validation notes](docs/abs-pos-milestone-1.md).
+The optional ZATCA integration is separate. ABC POS can be installed without it; installing ABC POS alone does not establish ZATCA compliance. Test onboarding, invoice reporting, returns and print formats separately for each Saudi deployment. See [deployment and validation notes](docs/abs-pos-milestone-1.md).
 
 ## Install on a new site
 
@@ -130,14 +130,14 @@ For multiple sites, run `bench --site <site-name> backup --with-files` before up
 
 Use your own site host and port. On a local site available at `127.0.0.1`, the routes are:
 
-- POS: `http://127.0.0.1/abs_pos/pos`
-- Setup: `http://127.0.0.1/abs_pos/setup`
-- Reports: `http://127.0.0.1/abs_pos/reports`
-- Desk workspace: `http://127.0.0.1/desk/klik-pos`
+- POS: `http://127.0.0.1/abc_pos/pos`
+- Setup: `http://127.0.0.1/abc_pos/setup`
+- Reports: `http://127.0.0.1/abc_pos/reports`
+- Desk workspace: `http://127.0.0.1/desk/abc-pos`
 
-For a development bench, add the configured port, for example `http://127.0.0.1:8000/abs_pos/pos`. The ABS desktop icon opens the POS; use the workspace route to open its Desk links. The workspace route and available shortcuts can depend on the site's Frappe v16 Desk configuration and user permissions.
+For a development bench, add the configured port, for example `http://127.0.0.1:8000/abc_pos/pos`. The ABC POS desktop icon opens the POS; use the workspace route to open its Desk links. The workspace route and available shortcuts can depend on the site's Frappe v16 Desk configuration and user permissions.
 
-1. Open **ABS POS Settings** to configure branding and setup information.
+1. Open **ABC POS Settings** to configure branding and setup information.
 2. Configure a native **POS Profile** with company, warehouse, selling price list, payment methods, assigned cashiers, customer groups where required, and the intended rate, discount, return and credit permissions. Select a print format if desired; an empty selection uses the original Thermal Printer PF.
 3. Open a POS shift, select a customer and check a sale, tax, payment, print and shift closing in a suitable test environment before serving customers.
 4. Item purchase costs, pricing changes, warehouse stock and stock transfers depend on native ERPNext permissions. The stock transfer posts a real submitted Stock Entry when the user selects **Create and submit transfer**.
@@ -156,4 +156,4 @@ See [deployment and validation notes](docs/abs-pos-milestone-1.md) for implement
 
 ## Attribution and license
 
-ABS POS is derived from KLiK PoS by Beveren Software Inc. The original project and contributors retain their attribution. This repository includes the [GNU Affero General Public License v3](license.txt); review its terms when distributing or offering a modified version as a network service.
+ABC POS is derived from KLiK PoS by Beveren Software Inc. The original project and contributors retain their attribution. This repository includes the [GNU Affero General Public License v3](license.txt); review its terms when distributing or offering a modified version as a network service.

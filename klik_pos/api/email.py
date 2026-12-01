@@ -3,7 +3,7 @@ import json
 import frappe
 from frappe.utils import fmt_money, now
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.abc_pos.utils import get_current_pos_profile
 
 
 @frappe.whitelist()

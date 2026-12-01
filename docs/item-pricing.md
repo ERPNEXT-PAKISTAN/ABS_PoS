@@ -1,6 +1,6 @@
 # Item purchase costs and profit calculator
 
-Open an item History popup in ABS POS and select **Pricing / profit**. The item card or cart UOM is selected initially. Costs are shown in company currency per stock UOM; choose another configured UOM for the proposed selling price.
+Open an item History popup in ABC POS and select **Pricing / profit**. The item card or cart UOM is selected initially. Costs are shown in company currency per stock UOM; choose another configured UOM for the proposed selling price.
 
 ## Purchase costs
 
@@ -31,7 +31,7 @@ The server recalculates the preview after input changes. Client-provided selling
 
 Purchase Invoice read AND report permission and access to the stock-quantity/base-net-amount fields are required even for cost preview. Purchase prices are not exposed to other cashiers. Existing native profile, company, warehouse and Item access checks still apply.
 
-Saving requires System Manager plus native Item Price create/write access and ABS Item Pricing Policy permissions. Save is an explicit action in the popup, not automatic on typing, opening the report or checkout.
+Saving requires System Manager plus native Item Price create/write access and ABC Item Pricing Policy permissions. Save is an explicit action in the popup, not automatic on typing, opening the report or checkout.
 
 The active POS Profile supplies the selling price list. Only an enabled, selling-only, matching-currency price list is eligible. The update targets a generic, active, exact-UOM Item Price, never a customer-, supplier- or batch-specific price. Ambiguous active variants, an unresolved blank-UOM generic price or a future-only scheduled price stop saving and point to the native Item Price form. Existing valid dates are retained when updating; a new entry starts today.
 
@@ -39,7 +39,7 @@ The price list can be shared across companies/counters: the interface states tha
 
 A reviewed snapshot guards against changed purchase costs, prices, tax setup, UOM conversion, policy or active profile. Save rechecks the context under database locks and uses native Item Price validation. Price and policy writes belong to one request transaction. Stock documents, existing invoices and current carts are not rewritten. Matching item cards are refreshed; review cart prices before paying.
 
-Markup %, cost basis and manual stock-UOM cost are saved per company/item/price list/UOM in **ABS Item Pricing Policy**, with native change tracking and a link to the saved Item Price. Only System Managers have policy access by default. No new permissions on purchase or sales documents are granted.
+Markup %, cost basis and manual stock-UOM cost are saved per company/item/price list/UOM in **ABC Item Pricing Policy**, with native change tracking and a link to the saved Item Price. Only System Managers have policy access by default. No new permissions on purchase or sales documents are granted.
 
 ## Validation and deployment
 

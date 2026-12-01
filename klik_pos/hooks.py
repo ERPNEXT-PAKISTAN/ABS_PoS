@@ -1,7 +1,7 @@
 app_name = "klik_pos"
-app_title = "ABS POS"
+app_title = "ABC POS"
 app_publisher = "Beveren Sooftware Inc"
-app_description = "ABS POS: A Modern Point of Sale for your Business"
+app_description = "ABC POS: A Modern Point of Sale for your Business"
 app_email = "info@beverensoftware.com"
 app_license = "mit"
 
@@ -15,8 +15,8 @@ app_license = "mit"
 # 	{
 # 		"name": "klik_pos",
 # 		"logo": "/assets/klik_pos/logo.png",
-# 		"title": "ABS POS",
-# 		"route": "/abs_pos/pos",
+# 		"title": "ABC POS",
+# 		"route": "/abc_pos/pos",
 # 		"has_permission": "klik_pos.api.permission.has_app_permission"
 # 	}
 # ]
@@ -47,6 +47,7 @@ fixtures = [
 					"Sales Invoice-custom_pos_opening_entry",
 					"POS Profile-custom_email_template",
 					"POS Profile-custom_default_view",
+					"POS Profile-custom_item_display",
 					"POS Profile-custom_enable_whatsapp",
 					"POS Profile-custom_enable_sms",
 					"POS Profile-custom_scale_barcodes_start_with",
@@ -70,8 +71,8 @@ add_to_apps_screen = [
 	{
 		"name": "klik_pos",
 		"logo": "/assets/klik_pos/icons/desktop_icons/subtle/pos.svg",
-		"title": "ABS POS",
-		"route": "/abs_pos/pos",
+		"title": "ABC POS",
+		"route": "/abc_pos/pos",
 	}
 ]
 
@@ -328,17 +329,18 @@ doctype_js.update({"Company": "public/js/company.js"})
 
 
 website_route_rules = [
-	{"from_route": "/abs_pos/<path:app_path>", "to_route": "klik_spa"},
-	{"from_route": "/abs_pos", "to_route": "klik_spa"},
-	{"from_route": "/klik_pos/<path:app_path>", "to_route": "klik_spa"},
-	{"from_route": "/klik_pos", "to_route": "klik_spa"},
+	{"from_route": "/abc_pos/<path:app_path>", "to_route": "klik_spa"},
+	{"from_route": "/abc_pos", "to_route": "klik_spa"},
 ]
 
 
-# Preserve bookmarks while presenting ABS as the canonical customer-facing route.
+# Redirect older POS bookmarks to the canonical route.
 website_redirects = [
-    {"source": "/klik_pos", "target": "/abs_pos/pos", "redirect_http_status": 302, "forward_query_parameters": True},
-    {"source": r"/klik_pos/(.*)", "target": r"/abs_pos/\1", "redirect_http_status": 302, "forward_query_parameters": True},
+    {"source": rf"/{prefix}", "target": "/abc_pos/pos", "redirect_http_status": 302, "forward_query_parameters": True}
+    for prefix in ("abs_pos", "klik_pos")
+] + [
+    {"source": rf"/{prefix}/(.*)", "target": r"/abc_pos/\1", "redirect_http_status": 302, "forward_query_parameters": True}
+    for prefix in ("abs_pos", "klik_pos")
 ]
 after_install = "klik_pos.setup.branding.sync_site_branding"
 after_migrate = "klik_pos.setup.branding.sync_site_branding"

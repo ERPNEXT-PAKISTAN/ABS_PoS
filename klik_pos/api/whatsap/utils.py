@@ -1,5 +1,5 @@
 """
-WhatsApp Utility Functions for ABS POS
+WhatsApp Utility Functions for ABC POS
 Standalone functions for sending WhatsApp messages from both backend and frontend
 """
 
@@ -11,7 +11,7 @@ from frappe.desk.form.utils import get_pdf_link
 from frappe.integrations.utils import make_post_request
 from frappe.utils import get_url
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.abc_pos.utils import get_current_pos_profile
 
 
 @frappe.whitelist()

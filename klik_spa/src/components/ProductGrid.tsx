@@ -9,6 +9,7 @@ interface ProductGridProps {
   items: MenuItem[]
   onAddToCart: (item: MenuItem) => void
   isMobile?: boolean
+  showItemCode?: boolean
   scannerOnly?: boolean
   viewMode?: 'grid' | 'list'
   // Infinite scroll props
@@ -22,6 +23,7 @@ export default function ProductGrid({
   items,
   onAddToCart,
   isMobile = false,
+  showItemCode = false,
   scannerOnly = false,
   viewMode = 'grid',
   hasMore = false,
@@ -63,7 +65,7 @@ export default function ProductGrid({
   if (viewMode === 'list') {
     return (
       <div className="flex flex-col">
-        <ProductLineView items={items} onAddToCart={onAddToCart} isMobile={isMobile} scannerOnly={scannerOnly} />
+        <ProductLineView items={items} onAddToCart={onAddToCart} isMobile={isMobile} scannerOnly={scannerOnly} showItemCode={showItemCode} />
 
         {/* Load more trigger and indicator */}
         {onLoadMore && (
@@ -113,7 +115,7 @@ export default function ProductGrid({
         }`}
       >
         {items.map((item) => (
-          <ProductCard key={item.id} item={item} onAddToCart={onAddToCart} isMobile={isMobile} scannerOnly={scannerOnly} />
+          <ProductCard key={item.id} item={item} onAddToCart={onAddToCart} isMobile={isMobile} scannerOnly={scannerOnly} showItemCode={showItemCode} />
         ))}
       </div>
 

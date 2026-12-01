@@ -9,7 +9,7 @@ from frappe.utils import now_datetime, today
 from klik_pos.api.access import require_profile
 from klik_pos.api.cache import clear_backend_cache
 from klik_pos.api.sales_invoice import delete_draft_invoices_for_opening_entry
-from klik_pos.klik_pos.utils import clear_pos_profile_cache, get_current_pos_profile
+from klik_pos.abc_pos.utils import clear_pos_profile_cache, get_current_pos_profile
 
 
 @frappe.whitelist()

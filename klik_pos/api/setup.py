@@ -21,8 +21,8 @@ def zatca_state(company):
 @frappe.whitelist(allow_guest=True)
 def get_branding():
 	# Only non-sensitive display settings; no company, account or cashier details.
-	doc = frappe.get_single('ABS POS Settings')
-	return {'business_name': doc.business_name or 'ABS POS', 'logo': doc.logo or '', 'support_email': doc.support_email or '', 'receipt_footer': doc.receipt_footer or ''}
+	doc = frappe.get_single('ABC POS Settings')
+	return {'business_name': doc.business_name or 'ABC POS', 'logo': doc.logo or '', 'support_email': doc.support_email or '', 'receipt_footer': doc.receipt_footer or ''}
 
 
 @frappe.whitelist()
@@ -45,7 +45,7 @@ def save_branding(settings):
 		frappe.throw(_('Only a System Manager can change POS setup.'), frappe.PermissionError)
 	if isinstance(settings, str):
 		settings = frappe.parse_json(settings)
-	doc = frappe.get_single('ABS POS Settings')
+	doc = frappe.get_single('ABC POS Settings')
 	doc.check_permission('write')
 	for field in ['business_name', 'logo', 'support_email', 'receipt_footer']:
 		value = str(settings.get(field) or '').strip()

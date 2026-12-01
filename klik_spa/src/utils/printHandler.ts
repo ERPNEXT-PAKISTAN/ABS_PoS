@@ -8,31 +8,28 @@ interface Invoice {
 }
 
 export function handlePrintInvoice(invoiceData: Invoice | null) {
-  console.log('Print function called with:', invoiceData);
-
   if (!invoiceData) {
     toast.error("No invoice data available for printing");
     return;
   }
 
-  const printElement = document.querySelector('.print-preview-container');
+  if (document.querySelector(".print-overlay")) return;
+
+  const invoiceName = invoiceData.name || invoiceData.id || "Invoice";
+  const printElement = document.querySelector(`.print-preview-container[data-invoice="${CSS.escape(invoiceName)}"]`);
   if (!printElement) {
     toast.error("Print preview not found");
     return;
   }
 
-  console.log('Print element found:', printElement);
 
   // Set custom filename for PDF
-  const invoiceName = invoiceData.name || invoiceData.id || 'Invoice';
   const originalTitle = document.title;
   document.title = `${invoiceName}`;
 
-  console.log('Setting title to:', invoiceName);
 
   // Store original styles
   const originalBodyStyle = document.body.style.cssText;
-  const originalPrintElementStyle = (printElement as HTMLElement).style.cssText;
 
   // Create a temporary print overlay
   const printOverlay = document.createElement('div');
@@ -55,11 +52,11 @@ export function handlePrintInvoice(invoiceData: Invoice | null) {
   `;
 
   // Hide all direct children of body except our overlay
-  const bodyChildren = Array.from(document.body.children);
-  bodyChildren.forEach((child) => {
-    if (child !== printOverlay) {
-      (child as HTMLElement).style.display = 'none';
-    }
+  const bodyChildren = Array.from(document.body.children, child => {
+    const element = child as HTMLElement;
+    const display = element.style.display;
+    element.style.display = "none";
+    return { element, display };
   });
 
   // Add the print overlay
@@ -87,48 +84,23 @@ export function handlePrintInvoice(invoiceData: Invoice | null) {
   printOverlay.className = 'print-overlay';
   document.head.appendChild(printStyles);
 
-  console.log('Print overlay created and added');
 
   const restorePage = () => {
-    console.log('Restoring page...');
-
-    // Remove print overlay
-    if (printOverlay.parentNode) {
-      printOverlay.parentNode.removeChild(printOverlay);
-    }
-
-    if (printStyles.parentNode) {
-      printStyles.parentNode.removeChild(printStyles);
-    }
-
+    window.removeEventListener("afterprint", restorePage);
+    window.clearTimeout(restoreTimeout);
+    printOverlay.remove();
+    printStyles.remove();
     document.body.style.cssText = originalBodyStyle;
-    (printElement as HTMLElement).style.cssText = originalPrintElementStyle;
-
-    bodyChildren.forEach((child) => {
-      (child as HTMLElement).style.display = '';
-    });
-
+    bodyChildren.forEach(({ element, display }) => { element.style.display = display; });
     document.title = originalTitle;
-
-    console.log('Page restored successfully');
   };
 
-  const handleAfterPrint = () => {
-    console.log('After print event fired');
+  const restoreTimeout = window.setTimeout(restorePage, 2000);
+  window.addEventListener("afterprint", restorePage);
+  try {
+    window.print();
+  } catch {
     restorePage();
-    window.removeEventListener('afterprint', handleAfterPrint);
-  };
-
-  window.addEventListener('afterprint', handleAfterPrint);
-
-  console.log('Triggering print...');
-  // Trigger print
-  window.print();
-
-  // Fallback: restore after a delay if afterprint event doesn't fire
-  setTimeout(() => {
-    console.log('Fallback timeout triggered');
-    restorePage();
-    window.removeEventListener('afterprint', handleAfterPrint);
-  }, 2000);
+    toast.error("Could not open the print dialog");
+  }
 }

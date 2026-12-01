@@ -22,7 +22,7 @@ export default function RetailSidebar() {
      { icon: Users, path: "/customers", label: "Customers" },
     { icon: BarChart3, path: "/dashboard", label: "Dashboard", requiresSalesDashboard: true },
     { icon: FileText, path: "/reports", label: "Reports" },
-    { icon: Grid3X3, path: "/setup", label: "ABS Setup" },
+    { icon: Grid3X3, path: "/setup", label: "ABC POS Setup" },
     { icon: MonitorX, path: "/closing_shift", label: "Closing Shift" },
 
   ]

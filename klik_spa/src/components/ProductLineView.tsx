@@ -8,10 +8,11 @@ interface ProductLineViewProps {
   items: MenuItem[]
   onAddToCart: (item: MenuItem) => void
   isMobile?: boolean
+  showItemCode?: boolean
   scannerOnly?: boolean
 }
 
-export default function ProductLineView({ items, onAddToCart, isMobile = false, scannerOnly = false }: ProductLineViewProps) {
+export default function ProductLineView({ items, onAddToCart, isMobile = false, showItemCode = false, scannerOnly = false }: ProductLineViewProps) {
   // const { t } = useI18n()
 
   if (items.length === 0) {
@@ -71,9 +72,9 @@ export default function ProductLineView({ items, onAddToCart, isMobile = false, 
                     <h3 className={`font-medium text-gray-900 dark:text-white ${isMobile ? "text-xs leading-tight" : "text-sm"} ${
                       isMobile ? "break-words" : "truncate"
                     }`}>
-                      {item.name}
+                      {showItemCode ? item.id : item.name}
                     </h3>
-					{item.name_arabic && <p className="text-xs text-gray-500 dark:text-gray-400" dir="rtl">{item.name_arabic}</p>}
+					{!showItemCode && item.name_arabic && <p className="text-xs text-gray-500 dark:text-gray-400" dir="rtl">{item.name_arabic}</p>}
                     <p className={`text-gray-500 dark:text-gray-400 ${isMobile ? "text-xs leading-tight" : "text-sm"} ${
                       isMobile ? "break-words" : "truncate"
                     }`}>
