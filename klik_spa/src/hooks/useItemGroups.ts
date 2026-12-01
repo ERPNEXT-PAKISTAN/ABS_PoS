@@ -1,64 +1,38 @@
 import { useEffect, useState } from "react";
 
-interface ItemGroup {
-  id: string;
-  name: string;
-  parent?: string;
-  icon?: string;
-  count?: number;
+interface Groups {
+  groups: { id: string; name: string; count: number }[];
+  total_items: number;
 }
 
-interface UseItemGroupsReturn {
-  itemGroups: ItemGroup[];
-  isLoading: boolean;
-  error: string | null;
-  refetch: () => void;
-  count: number;
-  total_item_count: number;
-}
-
-export function useItemGroups(): UseItemGroupsReturn {
-  const [itemGroups, setItemGroups] = useState<ItemGroup[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [totalItemCount, setTotalItemCount] = useState<number>(0); // <-- track total
-
-  const fetchItemGroups = async () => {
-
-    setIsLoading(true);
-    try {
-      const response = await fetch(`/api/method/klik_pos.api.item.get_item_groups_for_pos`);
-      const resData = await response.json();
-
-      if (
-        resData?.message &&
-        Array.isArray(resData.message.groups) &&
-        typeof resData.message.total_items === "number"
-      ) {
-        setItemGroups(resData.message.groups);
-        setTotalItemCount(resData.message.total_items);
-      } else {
-        throw new Error("Invalid response format");
-      }
-      //eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (error: any) {
-      console.error("Error fetching item groups:", error);
-      setErrorMessage(error.message || "Unknown error occurred");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+export function useItemGroups() {
+  const [type, setType] = useState(() => sessionStorage.getItem("abs-pos-custom-type") || "");
+  const [result, setResult] = useState<{ type: string; data?: Groups; error?: string }>();
 
   useEffect(() => {
-    fetchItemGroups();
+    const update = (event: Event) => setType((event as CustomEvent<{ custom_type: string }>).detail.custom_type);
+    window.addEventListener("abs-custom-type-filter", update);
+    return () => window.removeEventListener("abs-custom-type-filter", update);
   }, []);
 
-  return {
-    itemGroups,
-    isLoading,
-    total_item_count: totalItemCount, // ✅ returned here
-    error: errorMessage,
-    refetch: fetchItemGroups,
-    count: itemGroups.length,
-  };
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ custom_type: type });
+    fetch(`/api/method/klik_pos.api.item.get_item_groups_for_pos?${params}`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to load item groups.");
+        const { message } = await response.json();
+        if (!Array.isArray(message?.groups) || typeof message.total_items !== "number") {
+          throw new Error("Unable to load item groups.");
+        }
+        if (!controller.signal.aborted) setResult({ type, data: message });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ type, error: "Unable to load item groups." });
+      });
+    return () => controller.abort();
+  }, [type]);
+
+  const current = result?.type === type ? result : undefined;
+  return { data: current?.data, error: current?.error };
 }

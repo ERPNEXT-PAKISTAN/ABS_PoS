@@ -25,18 +25,17 @@ export default function ItemTypeFilter() {
   if (!types.length) return null
 
   return (
-    <div role="group" aria-label="Item type" className="flex min-w-0 items-center gap-1">
-      <span className="me-1 text-xs font-medium text-slate-500 dark:text-slate-400" aria-hidden="true">Type</span>
+    <div role="group" aria-label="Item type" className="min-w-0">
       <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-gray-100 p-1 dark:bg-gray-700">
-        {types.map(type => {
+        {[{ id: "", name: "All" }, ...types].map(type => {
           const active = selected === type.id
           return (
             <button
               key={type.id}
               type="button"
               aria-pressed={active}
-              title={active ? `Clear ${type.name} filter` : `Show type ${type.name}`}
-              onClick={() => apply(active ? '' : type.id)}
+              title={type.id ? `Show type ${type.name}` : "Show all item types"}
+              onClick={() => { if (!active) apply(type.id) }}
               className={`min-h-8 min-w-8 shrink-0 rounded-md px-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-beveren-600 ${active
                 ? "bg-beveren-700 text-white dark:bg-beveren-300 dark:text-beveren-950"
                 : "text-slate-700 hover:bg-white dark:text-slate-200 dark:hover:bg-gray-600"

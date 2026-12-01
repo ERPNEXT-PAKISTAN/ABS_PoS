@@ -52,8 +52,7 @@ export function ProductProvider({ children }: ProductProviderProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [customType, setCustomType] = useState<string>(() => window.sessionStorage.getItem('abs-pos-custom-type') || '');
 
-  // Ref to track if we're currently searching (to prevent race conditions)
-  const searchAbortController = useRef<AbortController | null>(null);
+  const searchTermRef = useRef("");
   // A slower previous catalog request must never overwrite a newer type selection.
   const catalogRequestRef = useRef(0);
 
@@ -225,7 +224,10 @@ export function ProductProvider({ children }: ProductProviderProps) {
 	const requestId = ++catalogRequestRef.current;
     setIsLoading(true);
     setError(null);
-    setSearchQuery(''); // Clear search on initial fetch
+    searchTermRef.current = '';
+    setSearchQuery('');
+    setIsSearching(false);
+    setIsLoadingMore(false);
     backgroundLoadStartedRef.current = false; // Reset background load flag
 
     try {
@@ -255,16 +257,6 @@ export function ProductProvider({ children }: ProductProviderProps) {
     }
   };
 
-  useEffect(() => {
-    const update = (event: Event) => {
-      const type = (event as CustomEvent<{ custom_type?: string }>).detail?.custom_type || '';
-      setCustomType(type);
-      fetchProducts(true, type);
-    };
-    window.addEventListener('abs-custom-type-filter', update);
-    return () => window.removeEventListener('abs-custom-type-filter', update);
-  }, []);
-
   // Ref to track if background loading has been started
   const backgroundLoadStartedRef = useRef(false);
 
@@ -281,6 +273,7 @@ export function ProductProvider({ children }: ProductProviderProps) {
 
     // Mark as started to prevent re-triggering
     backgroundLoadStartedRef.current = true;
+    const requestId = catalogRequestRef.current;
 
     // Small delay to let UI render first batch
     const timer = setTimeout(() => {
@@ -290,7 +283,7 @@ export function ProductProvider({ children }: ProductProviderProps) {
         let stillHasMore = hasMore;
         let targetTotal = totalCount;
 
-        while (stillHasMore && !searchQuery) {
+        while (stillHasMore && requestId === catalogRequestRef.current) {
           try {
             // Check if we've reached the target
             if (offset >= targetTotal) {
@@ -300,7 +293,7 @@ export function ProductProvider({ children }: ProductProviderProps) {
             console.log(`[Background] Loading more items from offset ${offset}...`);
             const result = await fetchProductsFromAPI(LOAD_MORE_SIZE, offset);
 
-            if (result.items.length === 0) {
+            if (requestId !== catalogRequestRef.current || result.items.length === 0) {
               break;
             }
 
@@ -353,10 +346,12 @@ export function ProductProvider({ children }: ProductProviderProps) {
   const loadMoreProducts = useCallback(async () => {
     if (isLoadingMore || !hasMore || searchQuery) return;
 
+    const requestId = catalogRequestRef.current;
     setIsLoadingMore(true);
 
     try {
       const result = await fetchProductsFromAPI(LOAD_MORE_SIZE, currentOffset);
+      if (requestId !== catalogRequestRef.current) return;
 
       setProducts(prev => {
         // Avoid duplicates by filtering out items that already exist
@@ -373,49 +368,46 @@ export function ProductProvider({ children }: ProductProviderProps) {
     } catch (error: any) {
       console.error("Error loading more products:", error);
     } finally {
-      setIsLoadingMore(false);
+      if (requestId === catalogRequestRef.current) setIsLoadingMore(false);
     }
-  }, [isLoadingMore, hasMore, currentOffset, searchQuery]);
+  }, [isLoadingMore, hasMore, currentOffset, searchQuery, customType]);
 
   // Server-side search
-  const searchProducts = useCallback(async (query: string) => {
-    // Cancel previous search request
-    if (searchAbortController.current) {
-      searchAbortController.current.abort();
-    }
-
+  const searchProducts = useCallback(async (query: string, type = sessionStorage.getItem("abs-pos-custom-type") || "") => {
     const trimmedQuery = query.trim();
-    setSearchQuery(trimmedQuery);
-
-    // If empty query, reset to initial products
     if (!trimmedQuery) {
-      setIsSearching(false);
-      fetchProducts();
+      await fetchProducts(false, type);
       return;
     }
 
+    const requestId = ++catalogRequestRef.current;
+    searchTermRef.current = trimmedQuery;
+    setSearchQuery(trimmedQuery);
+    setIsLoading(false);
+    setIsLoadingMore(false);
     setIsSearching(true);
-    searchAbortController.current = new AbortController();
 
     try {
-      // Search with larger limit to get more results
-      const result = await fetchProductsFromAPI(500, 0, trimmedQuery);
-
+      const result = await fetchProductsFromAPI(500, 0, trimmedQuery, "", type);
+      if (requestId !== catalogRequestRef.current) return;
       setProducts(result.items);
       setTotalCount(result.total_count);
-      setHasMore(false); // Disable infinite scroll during search
+      setHasMore(false);
       setCurrentOffset(result.items.length);
-
-      console.log(`Search "${trimmedQuery}" found ${result.items.length} items`);
-      //eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (error: any) {
-      if (error.name !== 'AbortError') {
-        console.error("Error searching products:", error);
-      }
     } finally {
-      setIsSearching(false);
+      if (requestId === catalogRequestRef.current) setIsSearching(false);
     }
   }, []);
+
+  useEffect(() => {
+    const update = (event: Event) => {
+      const type = (event as CustomEvent<{ custom_type: string }>).detail.custom_type;
+      setCustomType(type);
+      void searchProducts(searchTermRef.current, type);
+    };
+    window.addEventListener("abs-custom-type-filter", update);
+    return () => window.removeEventListener("abs-custom-type-filter", update);
+  }, [searchProducts]);
 
   // Clear search and reset to initial products
   useEffect(() => {
@@ -427,10 +419,7 @@ export function ProductProvider({ children }: ProductProviderProps) {
     return () => window.removeEventListener('abs-item-price-changed', update);
   }, []);
 
-  const clearSearch = useCallback(() => {
-    setSearchQuery('');
-    fetchProducts();
-  }, []);
+  const clearSearch = useCallback(() => { void searchProducts(''); }, [searchProducts]);
 
   // Background stock update
   const updateStockInBackground = async () => {

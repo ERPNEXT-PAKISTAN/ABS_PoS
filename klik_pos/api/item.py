@@ -3,6 +3,7 @@ from erpnext.accounts.doctype.pricing_rule.pricing_rule import apply_pricing_rul
 from erpnext.stock.doctype.batch.batch import get_batch_qty
 from erpnext.stock.utils import get_stock_balance
 from frappe import _
+from frappe.query_builder.functions import Count
 
 from klik_pos.api.sales_invoice import get_current_pos_opening_entry
 from klik_pos.abc_pos.utils import get_current_pos_profile
@@ -1031,61 +1032,33 @@ def get_items_stock_batch(item_codes: str):
 
 
 @frappe.whitelist()
-def get_item_groups_for_pos():
-	try:
-		pos_profile = get_current_pos_profile()
+def get_item_groups_for_pos(custom_type: str | None = None):
+	pos_profile, warehouse, _, hide_unavailable = _get_pos_context()
+	item = frappe.qb.DocType("Item")
+	group = frappe.qb.DocType("Item Group")
+	count = Count(item.name).distinct()
+	query = (
+		frappe.qb.from_(item)
+		.join(group).on(item.item_group == group.name)
+		.select(group.name.as_("id"), group.item_group_name.as_("name"), group.parent_item_group.as_("parent"), count.as_("count"))
+		.where((item.disabled == 0) & (item.is_stock_item == 1))
+		.groupby(group.name, group.item_group_name, group.parent_item_group)
+		.orderby(group.item_group_name)
+	)
 
-		formatted_groups = []
-		# Determine allowed item groups from POS Profile (if configured)
-		item_group_names = []
-		if pos_profile.item_groups:
-			item_group_names = [d.item_group for d in pos_profile.item_groups if d.item_group]
+	allowed_groups = [row.item_group for row in (pos_profile.get("item_groups") or []) if row.item_group]
+	if allowed_groups:
+		query = query.where(item.item_group.isin(allowed_groups))
+	if custom_type and custom_type.strip():
+		query = query.where(item.custom_type == custom_type.strip())
+	if hide_unavailable:
+		bin_table = frappe.qb.DocType("Bin")
+		query = query.join(bin_table).on(bin_table.item_code == item.name).where(bin_table.actual_qty > 0)
+		if warehouse:
+			query = query.where(bin_table.warehouse == warehouse)
 
-			item_groups = frappe.get_all(
-				"Item Group",
-				filters={"name": ["in", item_group_names], "is_group": 0},
-				fields=["name", "item_group_name", "parent_item_group"],
-			)
-		else:
-			# Fallback: fetch all leaf item groups
-			item_groups = frappe.get_all(
-				"Item Group",
-				filters={"is_group": 0},
-				fields=["name", "item_group_name"],
-				limit=100,
-				order_by="modified desc",
-			)
-
-		# Compute total items constrained to POS Profile's allowed groups (if any)
-		if item_group_names:
-			total_item_count = frappe.db.count(
-				"Item",
-				filters={
-					"disabled": 0,
-					"is_stock_item": 1,
-					"item_group": ["in", item_group_names],
-				},
-			)
-		else:
-			total_item_count = frappe.db.count("Item", filters={"disabled": 0, "is_stock_item": 1})
-
-		for group in item_groups:
-			item_count = frappe.db.count("Item", filters={"item_group": group["name"]})
-
-			formatted_groups.append(
-				{
-					"id": group["name"],
-					"name": group.get("item_group_name") or group["name"],
-					"parent": group.get("parent_item_group") or None,
-					"icon": "📦",
-					"count": item_count,
-				}
-			)
-		return {"groups": formatted_groups, "total_items": total_item_count}
-
-	except Exception as e:
-		frappe.log_error(frappe.get_traceback(), f"Get Item Groups for POS Error {e!s}")
-		frappe.throw(_("Something went wrong while fetching item group data."))
+	groups = query.run(as_dict=True)
+	return {"groups": groups, "total_items": sum(group["count"] for group in groups)}
 
 
 @frappe.whitelist()

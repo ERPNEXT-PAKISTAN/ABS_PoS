@@ -1,7 +1,7 @@
 
 "use client";
 
-import { itemGroupIconMap } from "../utils/iconMap";
+import { useEffect } from "react";
 import { useItemGroups } from "../hooks/useItemGroups";
 
 interface CategoryTabsProps {
@@ -15,46 +15,20 @@ export default function CategoryTabs({
   onCategoryChange,
   isMobile = false,
 }: CategoryTabsProps) {
-  // const { isRTL } = useI18n();
+  const { data, error } = useItemGroups();
 
- const {
-  itemGroups,
-  isLoading: isValidating,
-  error,
-  total_item_count,
-} = useItemGroups();
+  useEffect(() => {
+    if (data && selectedCategory !== "all" && !data.groups.some(group => group.id === selectedCategory)) {
+      onCategoryChange("all");
+    }
+  }, [data, selectedCategory, onCategoryChange]);
 
-
-  if (isValidating) return <div>Loading categories...</div>;
-
-  if (error) {
-    console.error("❌ Error fetching item groups:", error);
-
-    return (
-      <div className="text-red-600">
-        <p>Error loading categories:</p>
-        <pre className="text-xs bg-red-100 p-2 rounded">{error}</pre>
-      </div>
-    );
-  }
-
-  if (!itemGroups || itemGroups.length === 0) {
-    return <div>No item groups found.</div>;
-  }
+  if (error) return <p role="status" className="py-2 text-sm text-red-600 dark:text-red-300">{error}</p>;
+  if (!data) return <p role="status" className="py-2 text-sm text-slate-600 dark:text-slate-300">Loading item groups…</p>;
 
   const categories = [
-    {
-      id: "all",
-      name: "All Items",
-      icon: itemGroupIconMap["All Items"] ?? "📦",
-      count: total_item_count
-    },
-    ...itemGroups.map((group) => ({
-      id: group.id,
-      name: group.name,
-      icon: itemGroupIconMap[group.name] ?? "📦",
-      count: group.count ?? 1,
-    })),
+    { id: "all", name: "All Items", count: data.total_items },
+    ...data.groups,
   ];
 
   return (
