@@ -167,7 +167,6 @@ def get_pos_details():
 		"custom_hide_expected_amount": pos.custom_hide_expected_amount,
 		"hide_unavailable_items": pos.hide_unavailable_items,
 		"custom_default_view": getattr(pos, "custom_default_view", "Grid View"),
-		"custom_item_display": "Item Code" if pos.get("custom_item_display") == "Item Code" else "Item Name",
 		"custom_whatsap_template": getattr(pos, "custom_whatsap_template", None),
 		"custom_email_template": getattr(pos, "custom_email_template", None),
 		"custom_enable_whatsapp": getattr(pos, "custom_enable_whatsapp", 0),

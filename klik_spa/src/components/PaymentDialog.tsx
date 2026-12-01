@@ -34,6 +34,7 @@ import type { Customer } from "../types/customer";
 import { toast } from "react-toastify";
 import { usePaymentModes } from "../hooks/usePaymentModes";
 import { useSalesTaxCharges } from "../hooks/useSalesTaxCharges";
+import { useBranding } from "../hooks/useBranding"
 import { usePOSDetails } from "../hooks/usePOSProfile";
 import { createDraftSalesInvoice } from "../services/salesInvoice";
 import { createSalesInvoice, previewSalesInvoice } from "../services/salesInvoice";
@@ -191,6 +192,7 @@ export default function PaymentDialog({
   const [selectedDeliveryPersonnel, setSelectedDeliveryPersonnel] = useState<string | null>(null);
 
   // Hooks
+  const { item_display: itemDisplay } = useBranding()
   const { posDetails, loading: posLoading } = usePOSDetails();
   const { modes, isLoading, error } = usePaymentModes(typeof posDetails?.name === 'string' ? posDetails.name : '');
   const { salesTaxCharges, defaultTax } = useSalesTaxCharges();
@@ -2407,7 +2409,7 @@ export default function PaymentDialog({
                       <div key={index} className="flex justify-between text-sm">
                         <div className="flex-1">
                           <p className="font-medium text-gray-900 dark:text-white">
-                            {posDetails?.custom_item_display === "Item Code" ? item.item_code || item.id : item.name}
+                            {itemDisplay === "Item Code" ? item.item_code || item.id : item.name}
                           </p>
                           <p className="text-gray-600 dark:text-gray-400">
                             {item.quantity} x {formatCurrency(item.price)}

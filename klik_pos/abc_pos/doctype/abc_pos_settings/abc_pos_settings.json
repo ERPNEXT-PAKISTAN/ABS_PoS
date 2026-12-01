@@ -8,7 +8,8 @@
   "business_name",
   "logo",
   "support_email",
-  "receipt_footer"
+  "receipt_footer",
+  "item_display"
  ],
  "fields": [
   {
@@ -33,6 +34,14 @@
    "fieldname": "receipt_footer",
    "label": "Receipt Footer",
    "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "item_display",
+   "label": "POS Item Display",
+   "fieldtype": "Select",
+   "options": "Item Name\nItem Code",
+   "default": "Item Name",
+   "description": "Choose the primary item label in the catalog, cart and payment preview for all ABC POS counters."
   }
  ],
  "permissions": [

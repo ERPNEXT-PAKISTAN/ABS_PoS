@@ -1842,6 +1842,7 @@ import { toast } from "react-toastify";
 import { extractErrorFromException } from "../utils/errorExtraction";
 import { getBatches } from "../utils/batch";
 import { getSerials } from "../utils/serial";
+import { useBranding } from "../hooks/useBranding"
 import { usePOSDetails } from "../hooks/usePOSProfile";
 import { useCustomerStatistics } from "../hooks/useCustomerStatistics";
 import { useCustomerPermission } from "../hooks/useCustomerPermission";
@@ -2272,6 +2273,7 @@ export default function OrderSummary({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { refetch: _refetchProducts, refreshStockOnly, updateStockForItems: _updateStockForItems, updateBatchQuantitiesForItems } = useProducts();
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { item_display: itemDisplay } = useBranding()
   const { posDetails, loading: _posLoading } = usePOSDetails();
   const { checkCustomerPermission } = useCustomerPermission();
 
@@ -3230,7 +3232,7 @@ export default function OrderSummary({
                           isMobile ? "text-base" : "text-sm"
                         } truncate`}
                       >
-                        {posDetails?.custom_item_display === "Item Code" ? item.item_code || item.id : item.name}
+                        {itemDisplay === "Item Code" ? item.item_code || item.id : item.name}
                       </h4>
                       <p
                         className={`text-gray-500 dark:text-gray-400 capitalize font-medium ${

@@ -22,7 +22,7 @@ def zatca_state(company):
 def get_branding():
 	# Only non-sensitive display settings; no company, account or cashier details.
 	doc = frappe.get_single('ABC POS Settings')
-	return {'business_name': doc.business_name or 'ABC POS', 'logo': doc.logo or '', 'support_email': doc.support_email or '', 'receipt_footer': doc.receipt_footer or ''}
+	return {'business_name': doc.business_name or 'ABC POS', 'logo': doc.logo or '', 'support_email': doc.support_email or '', 'receipt_footer': doc.receipt_footer or '', 'item_display': doc.get('item_display') or 'Item Name'}
 
 
 @frappe.whitelist()
@@ -54,6 +54,8 @@ def save_branding(settings):
 		if field == 'logo' and value and not value.startswith(('/files/', '/private/files/', '/assets/')):
 			frappe.throw(_('Choose a logo uploaded to this site.'))
 		doc.set(field, value)
+	if "item_display" in settings:
+		doc.item_display = settings["item_display"]
 	if not doc.business_name:
 		frappe.throw(_('POS Name is required.'))
 	doc.save()

@@ -5,6 +5,7 @@ import { useAuth } from "../hooks/useAuth"
 import { useTheme } from "../hooks/useTheme"
 import { useCartStore } from "../stores/cartStore"
 import { formatCurrency } from "../utils/currency"
+import { useBranding } from "../hooks/useBranding"
 import { usePOSDetails, usePOSProfiles } from "../hooks/usePOSProfile"
 import { ShoppingCart, Search, Settings, LogOut, Moon, Sun, Scan, Grid3X3, List, Store, RefreshCw, ArrowLeftRight } from "lucide-react"
 import { clearCacheAndReload } from "../utils/clearCache"
@@ -49,6 +50,7 @@ export default function MobilePOSLayout({
   const { t } = useI18n()
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const { item_display: itemDisplay } = useBranding()
   const { posDetails, loading: posLoading } = usePOSDetails()
   const { cartItems, addToCart } = useCartStore()
   const navigate = useNavigate()
@@ -315,7 +317,7 @@ export default function MobilePOSLayout({
           </div>
         ) : (
           <ProductGrid
-            showItemCode={posDetails?.custom_item_display === "Item Code"}
+            showItemCode={itemDisplay === "Item Code"}
             items={items}
             onAddToCart={addToCart}
             isMobile={true}

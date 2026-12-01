@@ -33,12 +33,25 @@ export default function ABCSetup() {
   return <section className="space-y-6 text-gray-900 dark:text-gray-100">
     <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 space-y-4">
       <h2 className="text-xl font-semibold">ABC POS setup</h2>
-      <p>Configure branding, then check your existing ERPNext company and counter settings.</p>
+      <p>Configure ABC POS, then check your existing ERPNext company and counter settings.</p>
       {(['business_name', 'logo', 'support_email', 'receipt_footer'] as const).map(field => <label key={field} className="block">
         <span className="block text-sm mb-1">{{ business_name: 'POS name', logo: 'Uploaded logo path (optional)', support_email: 'Support email (optional)', receipt_footer: 'Receipt footer (optional)' }[field]}</span>
         <input disabled={!setup?.can_manage} value={form[field]} onChange={e => setForm({ ...form, [field]: e.target.value })} className="w-full rounded-lg border p-3 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600" />
       </label>)}
-      {setup?.can_manage && <div className="flex gap-4 items-center"><button disabled={saving} onClick={save} className="px-4 py-2 rounded-lg bg-beveren-600 text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save branding'}</button><a href="/desk/abc-pos-settings" className="underline">Upload logo in settings</a></div>}
+      <label className="block">
+        <span className="mb-1 block text-sm">POS Item Display</span>
+        <select
+          disabled={!setup?.can_manage}
+          value={form.item_display}
+          onChange={event => setForm({ ...form, item_display: event.target.value as Branding["item_display"] })}
+          className="w-full rounded-lg border p-3 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600"
+        >
+          <option value="Item Name">Item Name</option>
+          <option value="Item Code">Item Code</option>
+        </select>
+        <span className="mt-1 block text-sm text-gray-600 dark:text-gray-400">Applies to all counters.</span>
+      </label>
+      {setup?.can_manage && <div className="flex gap-4 items-center"><button disabled={saving} onClick={save} className="px-4 py-2 rounded-lg bg-beveren-600 text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save settings'}</button><a href="/desk/abc-pos-settings" className="underline">Upload logo in settings</a></div>}
       {message && <p role="status" className="text-sm">{message}</p>}
     </div>
     <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 space-y-4">

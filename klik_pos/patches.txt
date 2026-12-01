@@ -6,3 +6,5 @@ klik_pos.setup.rename_to_abc_pos
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
+
+klik_pos.setup.move_item_display_to_app_settings

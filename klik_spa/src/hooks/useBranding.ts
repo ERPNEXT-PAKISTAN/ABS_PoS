@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-export interface Branding { business_name: string; logo: string; support_email: string; receipt_footer: string }
-const defaults: Branding = { business_name: 'ABC POS', logo: '', support_email: '', receipt_footer: '' };
+export interface Branding { business_name: string; logo: string; support_email: string; receipt_footer: string; item_display: "Item Name" | "Item Code" }
+const defaults: Branding = { business_name: 'ABC POS', logo: '', support_email: '', receipt_footer: '', item_display: 'Item Name' };
 export function useBranding() {
   const [branding, setBranding] = useState(defaults);
   useEffect(() => {

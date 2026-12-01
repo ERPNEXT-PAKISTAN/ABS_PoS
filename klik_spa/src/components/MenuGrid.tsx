@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react"
 import { Link } from "react-router-dom"
 import { useAuth } from "../hooks/useAuth"
 import { useTheme } from "../hooks/useTheme"
+import { useBranding } from "../hooks/useBranding"
 import { usePOSDetails } from "../hooks/usePOSProfile"
 import { Settings, LogOut, Moon, Sun, Grid3X3, List, Store, RefreshCw } from "lucide-react"
 import { clearCacheAndReload } from "../utils/clearCache"
@@ -47,6 +48,7 @@ export default function MenuGrid({
 }: MenuGridProps) {
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const { item_display: itemDisplay } = useBranding()
   const { posDetails, loading: posLoading } = usePOSDetails()
   const [showUserMenu, setShowUserMenu] = useState(false)
 
@@ -263,7 +265,7 @@ export default function MenuGrid({
           </div>
         ) : (
           <ProductGrid
-            showItemCode={posDetails?.custom_item_display === "Item Code"}
+            showItemCode={itemDisplay === "Item Code"}
             items={items}
             onAddToCart={onAddToCart}
             scannerOnly={scannerOnly}
