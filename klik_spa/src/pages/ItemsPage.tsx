@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom"
 import JsBarcode from "jsbarcode"
 import BarcodeScanner from "../components/BarcodeScanner"
 import BottomNavigation from "../components/BottomNavigation"
+import ItemHistoryButton from "../components/ItemHistoryButton"
 import { useProducts } from "../hooks/useProducts"
 import { useCartStore } from "../stores/cartStore"
 import { extractErrorMessage } from "../utils/errorExtraction"
@@ -32,12 +33,17 @@ interface ItemDetails {
   warehouse: string
   profile: string
   can_view_stock: boolean
+  can_upload_image: boolean
+  valuation_method?: string
+  warehouses: { warehouse: string; warehouse_name: string; actual_qty: number }[] | null
   can_add_barcode: boolean
   can_add_to_sale: boolean
 }
 
 interface ItemOptions {
   can_create: boolean
+  can_upload_on_create: boolean
+  valuation_methods: string[]
   can_set_price: boolean
   can_review: boolean
   uses_naming_series: boolean
@@ -48,19 +54,34 @@ interface ItemOptions {
   units: string[]
 }
 
-const blankForm = { item_code: "", item_name: "", item_group: "", stock_uom: "", custom_type: "", barcode: "", selling_price: "" }
+const blankForm = { item_code: "", item_name: "", item_group: "", stock_uom: "", custom_type: "", barcode: "", selling_price: "", valuation_method: "" }
+const imageTypes = "image/jpeg,image/png,image/webp"
 const fieldClass = "min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-beveren-600 focus:outline-none focus:ring-2 focus:ring-beveren-200 dark:border-slate-600 dark:bg-gray-900 dark:text-white"
 const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-beveren-700 px-3 py-2 text-sm font-semibold text-white hover:bg-beveren-800 disabled:opacity-50"
 const secondary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-gray-900 dark:hover:bg-gray-700"
 
-async function request<T>(method: string, params: Record<string, string> = {}, options: { post?: boolean; signal?: AbortSignal } = {}): Promise<T> {
+async function request<T>(method: string, params: Record<string, string> = {}, options: { post?: boolean; signal?: AbortSignal; image?: File } = {}): Promise<T> {
   const path = `/api/method/klik_pos.api.items.${method}`
+  const headers: Record<string, string> = { Accept: "application/json" }
+  let body: BodyInit | undefined
+  if (options.post) {
+    headers["X-Frappe-CSRF-Token"] = window.csrf_token
+    if (options.image) {
+      const multipart = new FormData()
+      Object.entries(params).forEach(([key, value]) => multipart.set(key, value))
+      multipart.set("image", options.image)
+      body = multipart
+    } else {
+      headers["Content-Type"] = "application/json"
+      body = JSON.stringify(params)
+    }
+  }
   const response = await fetch(options.post ? path : `${path}?${new URLSearchParams(params)}`, {
     signal: options.signal,
     credentials: "same-origin",
-    headers: options.post ? { Accept: "application/json", "Content-Type": "application/json", "X-Frappe-CSRF-Token": window.csrf_token } : { Accept: "application/json" },
+    headers,
     method: options.post ? "POST" : "GET",
-    body: options.post ? JSON.stringify(params) : undefined,
+    body,
   })
   const payload = await response.json()
   if (!response.ok) throw new Error(extractErrorMessage(payload, "The item request failed."))
@@ -92,12 +113,14 @@ export default function ItemsPage() {
   const [items, setItems] = useState<ItemSummary[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [query, setQuery] = useState("")
+  const [itemGroup, setItemGroup] = useState("")
   const [review, setReview] = useState("")
   const [page, setPage] = useState(0)
   const [catalogVersion, setCatalogVersion] = useState(0)
   const [selected, setSelected] = useState<ItemDetails | null>(null)
   const [missingBarcode, setMissingBarcode] = useState("")
   const [form, setForm] = useState<typeof blankForm | null>(null)
+  const [image, setImage] = useState<File>()
   const [barcode, setBarcode] = useState("")
   const [attach, setAttach] = useState<string | null>(null)
   const [scanner, setScanner] = useState<"lookup" | "create" | "attach" | null>(null)
@@ -125,7 +148,7 @@ export default function ItemsPage() {
     setCatalogError("")
     const timer = setTimeout(async () => {
       try {
-        const response = await request<{ items: ItemSummary[]; has_more: boolean }>("search_items", { query, review, offset: String(page * 30) }, { signal: controller.signal })
+        const response = await request<{ items: ItemSummary[]; has_more: boolean }>("search_items", { query, review, item_group: itemGroup, offset: String(page * 30) }, { signal: controller.signal })
         if (controller.signal.aborted) return
         setItems(response.items)
         setHasMore(response.has_more)
@@ -136,7 +159,7 @@ export default function ItemsPage() {
       }
     }, 200)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [query, review, page, catalogVersion])
+  }, [query, review, itemGroup, page, catalogVersion])
 
   function showForm(code = "") {
     detailsRequest.current?.abort()
@@ -145,6 +168,7 @@ export default function ItemsPage() {
     setMissingBarcode("")
     setNotice("")
     setError("")
+    setImage(undefined)
     setForm({ ...blankForm, item_code: code, barcode: code })
   }
 
@@ -210,11 +234,29 @@ export default function ItemsPage() {
     setUpdating(true)
     setError("")
     try {
-      const item = await request<ItemDetails>("create_item", form, { post: true })
+      const item = await request<ItemDetails>("create_item", form, { post: true, image })
       setForm(null)
       setSelected(item)
       setNotice("Item created.")
       setPage(0)
+      setCatalogVersion(version => version + 1)
+      void refetch()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setUpdating(false)
+    }
+  }
+
+  async function uploadImage(file: File) {
+    if (!selected || updating) return
+    setUpdating(true)
+    setError("")
+    setNotice("")
+    try {
+      const item = await request<ItemDetails>("upload_image", { item_code: selected.id }, { post: true, image: file })
+      setSelected(item)
+      setNotice("Item image saved.")
       setCatalogVersion(version => version + 1)
       void refetch()
     } catch (err) {
@@ -306,6 +348,10 @@ export default function ItemsPage() {
               <Search size={17} className="absolute start-3 top-3.5 text-slate-500" aria-hidden="true" />
               <input aria-label="Search items" className={`${fieldClass} ps-9`} value={query} placeholder="Search name, item code, or barcode" onChange={event => { setQuery(event.target.value); setPage(0) }} />
             </div>
+            {options && <select aria-label="Filter by item group" className={`${fieldClass} mt-2`} value={itemGroup} onChange={event => { setItemGroup(event.target.value); setPage(0) }}>
+              <option value="">All item groups</option>
+              {options.groups.map(group => <option key={group} value={group}>{group}</option>)}
+            </select>}
             <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={event => { event.preventDefault(); void loadDetails("lookup_barcode", barcode) }}>
               <input aria-label="Barcode lookup" className={`${fieldClass} min-w-32 flex-1`} maxLength={140} value={barcode} onChange={event => setBarcode(event.target.value)} placeholder="Scan or enter barcode" />
               <button type="submit" className={secondary} disabled={!barcode.trim() || updating}><Barcode size={17} /> Find</button>
@@ -361,6 +407,19 @@ export default function ItemsPage() {
                   {select("item_group", "Item group", options.groups, true)}
                   {select("stock_uom", "Stock unit", options.units, true)}
                   {!!options.types.length && select("custom_type", "Item type", options.types)}
+                  <label className="block space-y-1 text-sm font-medium">
+                    <span>Valuation method</span>
+                    <select aria-label="Valuation method" className={fieldClass} value={form.valuation_method} onChange={event => setForm(current => current && { ...current, valuation_method: event.target.value })}>
+                      <option value="">Company default</option>
+                      {options.valuation_methods?.map(method => <option key={method} value={method}>{method}</option>)}
+                    </select>
+                  </label>
+                  {options.can_upload_on_create && (
+                    <label className="block space-y-1 text-sm font-medium sm:col-span-2">
+                      <span>Item image</span>
+                      <input type="file" accept={imageTypes} className={fieldClass} onChange={event => setImage(event.target.files?.[0])} />
+                    </label>
+                  )}
                   {options.can_set_price && field("selling_price", `Selling price (${options.currency})`, { type: "number", min: "0", step: "any", required: true })}
                   <div className="flex items-end gap-2 sm:col-span-2">
                     <label className="block flex-1 space-y-1 text-sm font-medium">
@@ -385,12 +444,48 @@ export default function ItemsPage() {
                     <p className="break-all font-mono text-sm text-slate-600 dark:text-slate-400">{selected.id}</p>
                   </div>
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ItemHistoryButton itemCode={selected.id} itemUom={selected.uom} itemName={selected.name} />
+                  {selected.can_upload_image && (
+                    <label className={`${secondary} cursor-pointer focus-within:ring-2 focus-within:ring-beveren-400`}>
+                      <span>{selected.image ? "Replace image" : "Add image"}</span>
+                      <input type="file" accept={imageTypes} className="sr-only" disabled={updating} onChange={event => {
+                        const file = event.target.files?.[0]
+                        event.target.value = ""
+                        if (file) void uploadImage(file)
+                      }} />
+                    </label>
+                  )}
+                </div>
                 <dl className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-900">
                   <div><dt className="text-slate-600 dark:text-slate-400">Group</dt><dd className="font-semibold">{selected.category}</dd></div>
                   <div><dt className="text-slate-600 dark:text-slate-400">Type</dt><dd className="font-semibold">{selected.custom_type || "—"}</dd></div>
                   <div><dt className="text-slate-600 dark:text-slate-400">Selling price</dt><dd className="font-semibold">{selected.price === null ? "Missing" : `${selected.currency} ${selected.price.toFixed(2)} / ${selected.uom}`}</dd></div>
+                  <div><dt className="text-slate-600 dark:text-slate-400">Valuation method</dt><dd className="font-semibold">{selected.valuation_method || "Company default"}</dd></div>
                   <div><dt className="text-slate-600 dark:text-slate-400">Stock at {selected.warehouse}</dt><dd className="font-semibold">{selected.available} {selected.uom}</dd></div>
                 </dl>
+                {selected.warehouses && (
+                  <section aria-label="Stock by warehouse">
+                    <h3 className="mb-2 text-sm font-semibold">Stock by warehouse</h3>
+                    {selected.warehouses.length ? (
+                      <div className="max-h-56 overflow-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                        <table className="w-full text-start text-sm">
+                          <thead className="bg-slate-50 dark:bg-gray-900">
+                            <tr><th scope="col" className="px-3 py-2 text-start">Warehouse</th><th scope="col" className="px-3 py-2 text-end">On hand ({selected.uom})</th></tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                            {selected.warehouses.map(row => (
+                              <tr key={row.warehouse}>
+                                <td className="px-3 py-2">{row.warehouse_name || row.warehouse}{row.warehouse === selected.warehouse && <span className="ms-2 text-xs text-beveren-700 dark:text-beveren-300">Current counter</span>}</td>
+                                <td className="px-3 py-2 text-end font-semibold tabular-nums">{row.actual_qty}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : <p className="text-sm text-slate-600 dark:text-slate-400">No accessible warehouses.</p>}
+                  </section>
+                )}
                 <div>
                   <h3 className="mb-2 text-sm font-semibold">Barcodes</h3>
                   {selected.barcodes.length ? (

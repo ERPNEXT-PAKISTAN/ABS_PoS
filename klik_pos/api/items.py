@@ -1,15 +1,19 @@
 """Item lookup and quick entry for the current ABC POS counter."""
 
 import math
+from io import BytesIO
 
 import frappe
+from erpnext.stock.utils import get_valuation_method
 from frappe import _
 from frappe.utils import cint, today
+from PIL import Image, UnidentifiedImageError
 from pypika.terms import ExistsCriterion
 
 from klik_pos.abc_pos.utils import get_current_pos_profile
 from klik_pos.api.access import is_manager, require_profile, require_user
 from klik_pos.api.item import fetch_item_balance
+from klik_pos.api.item_history import can_view_warehouse_stock, get_warehouse_quantities
 from klik_pos.api.sales_invoice import get_current_pos_opening_entry
 
 
@@ -56,6 +60,45 @@ def _get_item(profile, item_code, *, for_update=False):
 	return item
 
 
+def _select_options(fieldname):
+	field = frappe.get_meta("Item").get_field(fieldname)
+	return [value.strip() for value in (field.options or "").splitlines() if value.strip()] if field else []
+
+
+def _uploaded_image():
+	request = getattr(frappe.local, "request", None)
+	return request.files.get("image") if request is not None else None
+
+
+def _save_image(item, upload):
+	item.check_permission("write")
+	max_size = 5 * 1024 * 1024
+	content = upload.stream.read(max_size + 1)
+	if len(content) > max_size:
+		frappe.throw(_("Choose an image smaller than 5 MB."))
+	extensions = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+	try:
+		with Image.open(BytesIO(content)) as image:
+			extension = extensions.get(image.format)
+			if not extension or image.width * image.height > 20_000_000:
+				frappe.throw(_("Choose a JPG, PNG, or WebP image up to 20 megapixels."))
+			image.verify()
+	except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
+		frappe.throw(_("The selected file is not a valid image."))
+
+	attachment = frappe.get_doc({
+		"doctype": "File",
+		"file_name": f"item-photo.{extension}",
+		"content": content,
+		"is_private": 0,
+		"attached_to_doctype": "Item",
+		"attached_to_name": item.name,
+		"attached_to_field": "image",
+	}).insert()
+	item.image = attachment.file_url
+	item.save()
+
+
 def _details(profile, item):
 	price = frappe.qb.DocType("Item Price")
 	prices = (
@@ -75,6 +118,9 @@ def _details(profile, item):
 		"custom_type": item.get("custom_type"),
 		"uom": item.stock_uom,
 		"image": item.image,
+		"valuation_method": get_valuation_method(item.name, profile.company),
+		"warehouses": get_warehouse_quantities(item.name, profile.company) if can_view_warehouse_stock() else None,
+		"can_upload_image": item.has_permission("write"),
 		"barcodes": [row.barcode for row in item.barcodes if row.barcode],
 		"available": available,
 		"price": current_price.price_list_rate if current_price else None,
@@ -94,7 +140,6 @@ def get_options():
 	can_create = frappe.has_permission("Item", "create")
 	groups = _allowed_groups(profile)
 	group_filters = {"name": ["in", groups]} if groups else {"is_group": 0}
-	item_type = frappe.get_meta("Item").get_field("custom_type")
 	price_currency = frappe.db.get_value("Price List", profile.selling_price_list, "currency") if profile.selling_price_list else None
 	return {
 		"can_create": can_create,
@@ -103,16 +148,19 @@ def get_options():
 		"uses_naming_series": frappe.db.get_default("item_naming_by") == "Naming Series",
 		"price_list": profile.selling_price_list,
 		"currency": price_currency or profile.currency,
-		"groups": frappe.get_list("Item Group", filters=group_filters, pluck="name", limit=0, order_by="name asc") if can_create else [],
+		"groups": frappe.get_list("Item Group", filters=group_filters, pluck="name", limit=0, order_by="name asc") if frappe.has_permission("Item Group", "read") else [],
+		"can_upload_on_create": can_create and frappe.has_permission("Item", "write"),
 		"units": frappe.get_list("UOM", filters={"enabled": 1}, pluck="name", limit=0, order_by="name asc") if can_create else [],
-		"types": [value.strip() for value in (item_type.options or "").splitlines() if value.strip()] if item_type else [],
+		"types": _select_options("custom_type"),
+		"valuation_methods": _select_options("valuation_method"),
 	}
 
 
 @frappe.whitelist()
-def search_items(query="", offset=0, review=""):
+def search_items(query="", offset=0, review="", item_group=""):
 	profile = _profile()
 	query = _text(query, _("search"))
+	item_group = _text(item_group, _("item group"))
 	if review and (review not in ("missing_barcode", "missing_price") or not is_manager()):
 		frappe.throw(_("You do not have permission to review this item data."), frappe.PermissionError)
 
@@ -131,6 +179,8 @@ def search_items(query="", offset=0, review=""):
 		limit=31,
 		offset=max(0, cint(offset)),
 	)
+	if item_group:
+		results = results.where(item.item_group == item_group)
 	barcodes = frappe.qb.from_(barcode).select(barcode.name).where((barcode.parent == item.name) & (barcode.barcode != ""))
 	if query:
 		pattern = f"%{query}%"
@@ -172,7 +222,7 @@ def _append_barcode(item, barcode):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_item(item_name, item_group, stock_uom, item_code="", custom_type="", barcode="", selling_price=None):
+def create_item(item_name, item_group, stock_uom, item_code="", custom_type="", barcode="", selling_price=None, valuation_method=""):
 	profile = _profile()
 	if not frappe.has_permission("Item", "create"):
 		frappe.throw(_("You do not have permission to create items."), frappe.PermissionError)
@@ -184,6 +234,9 @@ def create_item(item_name, item_group, stock_uom, item_code="", custom_type="", 
 	item_code = _text(item_code, _("item code"), required=not uses_series)
 	barcode = _text(barcode, _("barcode"))
 	custom_type = _text(custom_type, _("item type"))
+	valuation_method = _text(valuation_method, _("valuation method"))
+	if valuation_method and valuation_method not in _select_options("valuation_method"):
+		frappe.throw(_("Choose a valid valuation method."))
 	groups = _allowed_groups(profile)
 	group = frappe.get_doc("Item Group", item_group)
 	group.check_permission("read")
@@ -212,6 +265,7 @@ def create_item(item_name, item_group, stock_uom, item_code="", custom_type="", 
 		"item_group": item_group,
 		"stock_uom": stock_uom,
 		"custom_type": custom_type,
+		"valuation_method": valuation_method,
 		"is_stock_item": 1,
 		"is_sales_item": 1,
 	})
@@ -220,6 +274,8 @@ def create_item(item_name, item_group, stock_uom, item_code="", custom_type="", 
 	if barcode:
 		_append_barcode(item, barcode)
 	item.insert()
+	if upload := _uploaded_image():
+		_save_image(item, upload)
 	if rate is not None:
 		frappe.get_doc({
 			"doctype": "Item Price",
@@ -239,4 +295,15 @@ def add_barcode(item_code, barcode=None):
 	code = _text(barcode, _("barcode"), required=True) if barcode is not None else f"ABC-{frappe.generate_hash(length=12).upper()}"
 	if _append_barcode(item, code):
 		item.save()
+	return _details(profile, item)
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_image(item_code):
+	profile = _profile()
+	item = _get_item(profile, _text(item_code, _("item code"), required=True), for_update=True)
+	upload = _uploaded_image()
+	if upload is None:
+		frappe.throw(_("Choose an image to upload."))
+	_save_image(item, upload)
 	return _details(profile, item)

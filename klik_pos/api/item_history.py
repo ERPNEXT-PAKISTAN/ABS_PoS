@@ -17,6 +17,26 @@ def can_view(doctype):
 	return bool(frappe.has_permission(doctype, 'read') and frappe.has_permission(doctype, 'report'))
 
 
+def can_view_warehouse_stock():
+	return can_view('Stock Ledger Entry') and bool(frappe.has_permission('Warehouse', 'read'))
+
+
+def get_warehouse_quantities(item_code, company):
+	warehouses = frappe.get_list(
+		'Warehouse', filters={'company': company, 'is_group': 0, 'disabled': 0},
+		fields=['name', 'warehouse_name'], order_by='warehouse_name asc', page_length=0,
+	)
+	names = [warehouse.name for warehouse in warehouses]
+	bins = frappe.get_all('Bin', filters={'item_code': item_code, 'warehouse': ['in', names]},
+		fields=['warehouse', 'actual_qty'], limit_page_length=0) if names else []
+	quantities = {entry.warehouse: entry.actual_qty for entry in bins}
+	return [
+		{'warehouse': warehouse.name, 'warehouse_name': warehouse.warehouse_name,
+			'actual_qty': quantities.get(warehouse.name, 0)}
+		for warehouse in warehouses
+	]
+
+
 @frappe.whitelist()
 def get_item_history(item_code, view='sales', customer=None):
 	require_user()
@@ -31,7 +51,7 @@ def get_item_history(item_code, view='sales', customer=None):
 	permissions = {'sales': can_view('Sales Invoice'), 'purchases': can_view('Purchase Invoice')}
 	permissions['customer_sales'] = permissions['sales']
 	permissions['pricing'] = permissions['purchases']
-	permissions['stock'] = can_view('Stock Ledger Entry') and bool(frappe.has_permission('Warehouse', 'read'))
+	permissions['stock'] = can_view_warehouse_stock()
 	permissions['transfer'] = permissions['stock'] and bool(frappe.has_permission('Stock Entry', 'create') and frappe.has_permission('Stock Entry', 'submit'))
 	result = {'item_code': item.name, 'item_name': item.item_name, 'company': profile.company, 'permissions': permissions, 'limit': LIMIT, 'transactions': []}
 	if view == 'access':
@@ -39,16 +59,9 @@ def get_item_history(item_code, view='sales', customer=None):
 	if not permissions[view]:
 		frappe.throw(_('You do not have permission to view this report.'), frappe.PermissionError)
 	if view == 'stock':
-		warehouses = frappe.get_list('Warehouse', filters={'company': profile.company, 'is_group': 0, 'disabled': 0},
-			fields=['name', 'warehouse_name'], order_by='warehouse_name asc', page_length=0)
-		warehouse_names = [warehouse.name for warehouse in warehouses]
-		bins = frappe.get_all('Bin', filters={'item_code': item.name, 'warehouse': ['in', warehouse_names]},
-			fields=['warehouse', 'actual_qty'], limit_page_length=0) if warehouse_names else []
-		quantities = {entry.warehouse: entry.actual_qty for entry in bins}
 		result.update({'view': 'stock', 'stock_uom': item.stock_uom, 'is_stock_item': bool(item.is_stock_item), 'user': frappe.session.user,
 			'has_batch_no': bool(item.has_batch_no), 'has_serial_no': bool(item.has_serial_no),
-			'warehouses': [{'warehouse': warehouse.name, 'warehouse_name': warehouse.warehouse_name,
-				'actual_qty': quantities.get(warehouse.name, 0)} for warehouse in warehouses]})
+			'warehouses': get_warehouse_quantities(item.name, profile.company)})
 		return result
 	doctype, childtype, partyfield, partyname, route = SOURCES[view]
 	filters = [[doctype, 'docstatus', '=', 1], [doctype, 'company', '=', profile.company], [childtype, 'item_code', '=', item_code]]
