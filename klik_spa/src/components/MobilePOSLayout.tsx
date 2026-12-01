@@ -238,7 +238,6 @@ export default function MobilePOSLayout({
             )}
           </div>
         </div>
-        <ItemTypeFilter />
 
         {/* Search Bar */}
         <div className="px-4 pb-3">
@@ -266,8 +265,10 @@ export default function MobilePOSLayout({
               )}
             </div>
 
-            {/* Mobile View Toggle Button */}
-            <div className="flex items-center bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <ItemTypeFilter />
+            <div className="ms-auto flex shrink-0 items-center rounded-lg bg-gray-100 p-1 dark:bg-gray-700">
               <button
                 onClick={() => setViewMode('grid')}
                 className={`p-2 rounded-md transition-colors ${
@@ -275,7 +276,9 @@ export default function MobilePOSLayout({
                     ? 'bg-white dark:bg-gray-600 text-beveren-600 dark:text-beveren-400 shadow-sm'
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                 }`}
-                title="Grid View"
+                title="Grid view"
+                aria-label="Grid view"
+                aria-pressed={viewMode === "grid"}
               >
                 <Grid3X3 className="w-4 h-4" />
               </button>
@@ -286,7 +289,9 @@ export default function MobilePOSLayout({
                     ? 'bg-white dark:bg-gray-600 text-beveren-600 dark:text-beveren-400 shadow-sm'
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                 }`}
-                title="List View"
+                title="List view"
+                aria-label="List view"
+                aria-pressed={viewMode === "list"}
               >
                 <List className="w-4 h-4" />
               </button>

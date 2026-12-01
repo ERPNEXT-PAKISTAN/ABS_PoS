@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Filter, X } from 'lucide-react'
 
 type ItemType = { id: string; name: string; count: number }
 
 export default function ItemTypeFilter() {
   const [types, setTypes] = useState<ItemType[]>([])
   // Product reloads temporarily unmount this header. Keep the active filter so
-  // it never visually falls back to "All types" while S/N is still applied.
+  // the selected type stays visible while the catalog reloads.
   const [selected, setSelected] = useState(() => window.sessionStorage.getItem('abs-pos-custom-type') || '')
 
   useEffect(() => {
@@ -23,13 +22,31 @@ export default function ItemTypeFilter() {
     window.dispatchEvent(new CustomEvent('abs-custom-type-filter', { detail: { custom_type: value } }))
   }
 
-  return <div className="flex items-center gap-2 px-3 py-2">
-    <Filter size={16} className="text-gray-500" aria-hidden="true" />
-    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Item type</label>
-    <select value={selected} onChange={e => apply(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white" aria-label="Filter items by custom type">
-      <option value="">All types</option>
-      {types.map(type => <option key={type.id} value={type.id}>{type.name} ({type.count})</option>)}
-    </select>
-    {selected && <button type="button" onClick={() => apply('')} className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="Clear item type filter" aria-label="Clear item type filter"><X size={16} /></button>}
-  </div>
+  if (!types.length) return null
+
+  return (
+    <div role="group" aria-label="Item type" className="flex min-w-0 items-center gap-1">
+      <span className="me-1 text-xs font-medium text-slate-500 dark:text-slate-400" aria-hidden="true">Type</span>
+      <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-gray-100 p-1 dark:bg-gray-700">
+        {types.map(type => {
+          const active = selected === type.id
+          return (
+            <button
+              key={type.id}
+              type="button"
+              aria-pressed={active}
+              title={active ? `Clear ${type.name} filter` : `Show type ${type.name}`}
+              onClick={() => apply(active ? '' : type.id)}
+              className={`min-h-8 min-w-8 shrink-0 rounded-md px-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-beveren-600 ${active
+                ? "bg-beveren-700 text-white dark:bg-beveren-300 dark:text-beveren-950"
+                : "text-slate-700 hover:bg-white dark:text-slate-200 dark:hover:bg-gray-600"
+              }`}
+            >
+              {type.name}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
 }

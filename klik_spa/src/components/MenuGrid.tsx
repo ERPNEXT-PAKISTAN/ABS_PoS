@@ -120,6 +120,7 @@ export default function MenuGrid({
               onSearchKeyPress={onSearchKeyPress}
               onScanBarcode={onScanBarcode}
             />
+            <div className="max-w-[40%] shrink-0"><ItemTypeFilter /></div>
             {/* View Toggle Button */}
             <div className="flex items-center bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
               <button
@@ -243,13 +244,8 @@ export default function MenuGrid({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-3 px-5">
-          <div className="min-w-0 flex-1">
-            <CategoryTabs selectedCategory={selectedCategory} onCategoryChange={onCategoryChange} />
-          </div>
-          <div className="shrink-0 border-s border-slate-200 dark:border-slate-700">
-            <ItemTypeFilter />
-          </div>
+        <div className="px-5">
+          <CategoryTabs selectedCategory={selectedCategory} onCategoryChange={onCategoryChange} />
         </div>
       </div>
 
