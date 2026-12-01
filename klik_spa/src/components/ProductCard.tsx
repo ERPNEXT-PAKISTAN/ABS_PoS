@@ -28,9 +28,9 @@ export default function ProductCard({ item, onAddToCart, isMobile = false, showI
           onClick={() => onAddToCart(item)}
         />
       )}
-      {showImageArea && <div className={`relative m-1.5 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-gray-900 ${isMobile ? "aspect-[4/3]" : "aspect-[5/4]"}`}>
+      {showImageArea && <div className={`relative m-1.5 flex items-center justify-center overflow-hidden rounded-xl bg-slate-100 dark:bg-gray-900 ${isMobile ? "aspect-[4/3]" : "aspect-[5/4]"}`}>
         {item.image ? (
-          <img src={item.image} alt="" className="absolute inset-0 h-full w-full object-contain p-3" loading="lazy" decoding="async" crossOrigin="anonymous" />
+          <img src={item.image} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" crossOrigin="anonymous" />
         ) : (
           <Package className="size-10 text-slate-400 dark:text-slate-500" aria-hidden="true" />
         )}

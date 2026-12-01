@@ -21,9 +21,9 @@ export default function ProductLineView({ items, onAddToCart, isMobile = false, 
         const canAdd = inStock && !scannerOnly
         return (
           <li key={item.id} className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-900/40 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:px-4">
-            <div className="row-span-2 flex size-11 items-center justify-center rounded-lg bg-slate-100 dark:bg-gray-900 sm:row-span-1 sm:size-12">
+            <div className="row-span-2 flex size-11 items-center justify-center overflow-hidden rounded-lg bg-slate-100 dark:bg-gray-900 sm:row-span-1 sm:size-12">
               {item.image ? (
-                <img src={item.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain p-1" crossOrigin="anonymous" />
+                <img src={item.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" crossOrigin="anonymous" />
               ) : (
                 <Package className="size-5 text-slate-400" aria-hidden="true" />
               )}
