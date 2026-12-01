@@ -662,6 +662,16 @@ export default function InvoiceViewPage() {
                         )}
                       </div>
                     </div>
+                    {invoice.payments?.some(payment => payment.reference_no) && (
+                      <dl className="mt-4 space-y-2 border-t border-orange-200 pt-3 text-sm dark:border-orange-800">
+                        {invoice.payments.filter(payment => payment.reference_no).map(payment => (
+                          <div key={payment.name} className="flex flex-wrap justify-between gap-2">
+                            <dt className="text-orange-700 dark:text-orange-300">{payment.mode_of_payment} reference</dt>
+                            <dd className="break-all font-medium text-orange-900 dark:text-orange-100">{payment.reference_no}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
                   </div>
 
                   {/* Notes */}

@@ -106,6 +106,27 @@ class TestABSCheckout(unittest.TestCase):
 			parsed = parse_invoice_data({'customer': {'id': 'TEST'}, 'items': [{'quantity': 1}], 'amountPaid': 999, 'paymentMethods': [{'method': 'Cash', 'amount': 12}]})
 			self.assertEqual(parsed[2], 12)
 
+	def test_payment_references_stay_on_their_own_invoice_rows(self):
+		from klik_pos.api.sales_invoice import _add_payment_entries
+
+		invoice = frappe.new_doc('Sales Invoice')
+		_add_payment_entries(invoice, [
+			{'method': 'Cash', 'amount': 5},
+			{'method': 'Bank Transfer', 'amount': 10, 'reference_no': '  000456  '},
+			{'method': 'Online', 'amount': 15, 'reference_no': 'WEB-987'},
+		])
+		self.assertEqual(
+			[(row.mode_of_payment, row.reference_no) for row in invoice.payments],
+			[('Cash', ''), ('Bank Transfer', '000456'), ('Online', 'WEB-987')],
+		)
+
+	def test_invalid_payment_references_are_rejected(self):
+		from klik_pos.api.sales_invoice import _payment_reference
+
+		for value in (123, 'A' * 141, 'ABC\nDEF'):
+			with self.subTest(value=value), self.assertRaises(frappe.ValidationError):
+				_payment_reference({'reference_no': value})
+
 	def test_counter_switch_cannot_retarget_pending_checkout(self):
 		from klik_pos.api.sales_invoice import create_and_submit_invoice
 		with patch('klik_pos.api.sales_invoice._get_active_pos_profile', return_value=self.profile), patch('klik_pos.api.checkout.run_checkout', side_effect=lambda data, profile, create: create(data)), patch('klik_pos.api.sales_invoice._create_and_submit_invoice') as create:

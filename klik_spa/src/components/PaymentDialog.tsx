@@ -141,6 +141,7 @@ export default function PaymentDialog({
 }: PaymentDialogProps) {
   const [selectedSalesTaxCharges, setSelectedSalesTaxCharges] = useState("");
   const [paymentAmounts, setPaymentAmounts] = useState<PaymentAmount>({});
+  const [paymentReferences, setPaymentReferences] = useState<Record<string, string>>({});
   const autoPaymentMethod = useRef<string | null>(null);
   const [activeMethodId, setActiveMethodId] = useState<string | null>(null);
   // Track which payment method was last modified for round-off targeting
@@ -1005,7 +1006,14 @@ export default function PaymentDialog({
       // })),
       items: buildInvoiceItems(),
       customer: selectedCustomer,
-      paymentMethods: (adjustedPaymentMethods ?? []).map(([method, amount]) => ({ method, amount: parseFloat((Number(amount) || 0).toFixed(2)) })),
+      paymentMethods: adjustedPaymentMethods.map(([method, amount]) => {
+        const reference = cashModes.has(method) ? "" : paymentReferences[method]?.trim();
+        return {
+          method,
+          amount: parseFloat((Number(amount) || 0).toFixed(2)),
+          ...(reference ? { reference_no: reference } : {}),
+        };
+      }),
       subtotal: calculations.subtotal,
       SalesTaxCharges: selectedSalesTaxCharges,
       taxAmount: calculations.taxAmount,
@@ -1195,6 +1203,28 @@ export default function PaymentDialog({
     </div>
   );
 
+  const paymentReferenceField = (method: PaymentMethod) => {
+    if (cashModes.has(method.id) || method.amount <= 0) return null;
+    return (
+      <label className="mt-3 block space-y-1">
+        <span className="text-xs font-medium text-gray-700 dark:text-gray-300">Reference or remarks <span className="font-normal">(optional)</span></span>
+        <input
+          type="text"
+          aria-label={`Reference or remarks for ${method.name}`}
+          maxLength={140}
+          placeholder="Transaction ID or note"
+          value={paymentReferences[method.id] ?? ""}
+          disabled={invoiceSubmitted || isProcessingPayment}
+          onChange={event => {
+            const reference = event.target.value;
+            setPaymentReferences(previous => ({ ...previous, [method.id]: reference }));
+          }}
+          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-beveren-500 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+        />
+      </label>
+    );
+  };
+
   const cashSummary = !invoiceSubmitted && (
     <dl className="grid gap-3 rounded-xl bg-beveren-50 p-4 text-gray-900 dark:bg-gray-700 dark:text-white sm:grid-cols-3">
       <div>
@@ -1362,8 +1392,8 @@ export default function PaymentDialog({
               </div>
             ) : (
               <>
-                {/* Payment Methods - Only show for B2C */}
-                {(isB2C || isB2B) && (
+                {/* Payment Methods */}
+                {(isB2C || isB2B || isCombined) && (
                   <div>
                     <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
                       Payment Methods
@@ -1416,6 +1446,7 @@ export default function PaymentDialog({
                               }`}
                             />
                           </div>
+                          {paymentReferenceField(method)}
                         </div>
                       ))}
                     </div>
@@ -2161,6 +2192,7 @@ export default function PaymentDialog({
                             }`}
                           />
                         </div>
+                        {paymentReferenceField(method)}
                       </div>
                     ))}
                   </div>

@@ -1456,6 +1456,18 @@ def _populate_tax_details(doc):
 		)
 
 
+def _payment_reference(payment):
+	reference = payment.get("reference_no")
+	if reference is None:
+		return ""
+	if not isinstance(reference, str):
+		frappe.throw(_("Payment reference must be text."))
+	reference = reference.strip()
+	if len(reference) > 140 or (reference and not reference.isprintable()):
+		frappe.throw(_("Enter a payment reference of up to 140 characters."))
+	return reference
+
+
 def _add_payment_entries(doc, mode_of_payment):
 	"""Add payment entries to the invoice."""
 	if not isinstance(mode_of_payment, list):
@@ -1464,7 +1476,11 @@ def _add_payment_entries(doc, mode_of_payment):
 	for payment in mode_of_payment:
 		doc.append(
 			"payments",
-			{"mode_of_payment": payment["method"], "amount": payment["amount"]},
+			{
+				"mode_of_payment": payment["method"],
+				"amount": payment["amount"],
+				"reference_no": _payment_reference(payment),
+			},
 		)
 
 
@@ -1998,6 +2014,9 @@ def create_payment_entry(sales_invoice, mode_of_payment, amount_paid):
 				payment_entry.paid_to = company_doc.default_cash_account
 
 			payment_entry.mode_of_payment = first_payment["method"]
+			if len(mode_of_payment) == 1 and (reference := _payment_reference(first_payment)):
+				payment_entry.reference_no = reference
+				payment_entry.reference_date = sales_invoice.posting_date or payment_entry.posting_date
 
 			payment_entry.append(
 				"references",

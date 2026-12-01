@@ -121,6 +121,12 @@ export interface SalesInvoice {
   totalAmount: number;
   company?: string;
   paymentMethod: "Cash" | "Debit Card";
+  payments?: Array<{
+    name: string;
+    mode_of_payment: string;
+    amount: number;
+    reference_no?: string;
+  }>;
   payment_methods?: Array<{
     mode_of_payment: string;
     amount: number;
