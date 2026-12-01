@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useRef, useCallback } from "react"
+import { useEffect, useRef } from "react"
+import { LoaderCircle, Search } from "lucide-react"
 import ProductCard from "./ProductCard"
 import ProductLineView from "./ProductLineView"
 import type { MenuItem } from "../../types"
@@ -33,107 +34,52 @@ export default function ProductGrid({
 }: ProductGridProps) {
   const loadMoreRef = useRef<HTMLDivElement>(null)
 
-  // Intersection Observer for infinite scroll
-  const handleObserver = useCallback((entries: IntersectionObserverEntry[]) => {
-    const target = entries[0]
-    if (target.isIntersecting && hasMore && !isLoadingMore && onLoadMore) {
-      onLoadMore()
-    }
-  }, [hasMore, isLoadingMore, onLoadMore])
-
+  const hasItems = items.length > 0
+  const showImageArea = items.some(item => Boolean(item.image))
   useEffect(() => {
-    const option = {
-      root: null,
-      rootMargin: "200px", // Load more before reaching the bottom
-      threshold: 0,
-    }
-
-    const observer = new IntersectionObserver(handleObserver, option)
-
-    if (loadMoreRef.current) {
-      observer.observe(loadMoreRef.current)
-    }
-
-    return () => {
-      if (loadMoreRef.current) {
-        observer.unobserve(loadMoreRef.current)
-      }
-    }
-  }, [handleObserver])
-
-  // If viewMode is 'list', render the line view
-  if (viewMode === 'list') {
-    return (
-      <div className="flex flex-col">
-        <ProductLineView items={items} onAddToCart={onAddToCart} isMobile={isMobile} scannerOnly={scannerOnly} showItemCode={showItemCode} />
-
-        {/* Load more trigger and indicator */}
-        {onLoadMore && (
-          <div ref={loadMoreRef} className="py-4 flex justify-center">
-            {isLoadingMore && (
-              <div className="flex items-center space-x-2">
-                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-beveren-600"></div>
-                <span className="text-gray-500 dark:text-gray-400 text-sm">Loading more items...</span>
-              </div>
-            )}
-            {!isLoadingMore && hasMore && (
-              <span className="text-gray-400 dark:text-gray-500 text-sm">
-                Showing {items.length} of {totalCount} items
-              </span>
-            )}
-            {!hasMore && items.length > 0 && (
-              <span className="text-gray-400 dark:text-gray-500 text-sm">
-                All {items.length} items loaded
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  // Default grid view
-  if (items.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <div className="text-6xl mb-4">🔍</div>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">No items found</h3>
-          <p className="text-gray-500 dark:text-gray-400">Try adjusting your search or filters</p>
-        </div>
-      </div>
-    )
-  }
+    const target = loadMoreRef.current
+    if (!target || !onLoadMore || !hasMore || isLoadingMore) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) onLoadMore()
+    }, { rootMargin: "200px" })
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [hasItems, hasMore, isLoadingMore, onLoadMore])
 
   return (
-    <div className={`${isMobile ? "p-4" : "p-6"} bg-gray-50 dark:bg-gray-900`}>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3 xl:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
-        {items.map((item) => (
-          <ProductCard key={item.id} item={item} onAddToCart={onAddToCart} isMobile={isMobile} scannerOnly={scannerOnly} showItemCode={showItemCode} />
-        ))}
-      </div>
-
-      {/* Load more trigger and indicator */}
-      {onLoadMore && (
-        <div ref={loadMoreRef} className="py-6 flex justify-center">
-          {isLoadingMore && (
-            <div className="flex items-center space-x-2">
-              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-beveren-600"></div>
-              <span className="text-gray-500 dark:text-gray-400 text-sm">Loading more items...</span>
+    <section aria-label="Product catalog" className="min-h-full bg-slate-50 px-3 py-3 dark:bg-gray-900 sm:px-5 sm:py-4">
+      {!hasItems ? (
+        <div className="grid min-h-60 place-items-center rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-center dark:border-slate-700 dark:bg-gray-800">
+          <div>
+            <Search className="mx-auto mb-3 size-8 text-slate-400" aria-hidden="true" />
+            <h2 className="font-semibold text-slate-900 dark:text-white">No products found</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Try a different search or clear a filter.</p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Products</h2>
+            <span className="text-xs tabular-nums text-slate-600 dark:text-slate-400">
+              {hasMore && totalCount > items.length ? `${items.length} of ${totalCount} shown` : `${items.length} shown`}
+            </span>
+          </div>
+          {viewMode === "list" ? (
+            <ProductLineView items={items} onAddToCart={onAddToCart} isMobile={isMobile} scannerOnly={scannerOnly} showItemCode={showItemCode} />
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3 md:grid-cols-[repeat(auto-fill,minmax(min(100%,10.5rem),1fr))]">
+              {items.map(item => (
+                <ProductCard key={item.id} item={item} onAddToCart={onAddToCart} isMobile={isMobile} scannerOnly={scannerOnly} showItemCode={showItemCode} showImageArea={showImageArea} />
+              ))}
             </div>
           )}
-          {!isLoadingMore && hasMore && (
-            <span className="text-gray-400 dark:text-gray-500 text-sm">
-              Showing {items.length} of {totalCount} items • Scroll for more
-            </span>
+          {hasMore && (
+            <div ref={loadMoreRef} className="grid min-h-10 place-items-center">
+              {isLoadingMore && <span role="status" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Loading more products…</span>}
+            </div>
           )}
-          {!hasMore && items.length > 0 && totalCount > 0 && (
-            <span className="text-gray-400 dark:text-gray-500 text-sm">
-              All {items.length} items loaded
-            </span>
-          )}
-        </div>
+        </>
       )}
-    </div>
+    </section>
   )
 }
