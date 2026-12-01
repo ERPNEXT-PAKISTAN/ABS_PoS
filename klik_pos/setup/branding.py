@@ -56,6 +56,17 @@ def sync_layout_entry(layout, entry, icon, fields):
 	return False
 
 
+def get_workspace_icon():
+	name = 'ABC POS Workspace'
+	icon = frappe.db.get_value('Desktop Icon', name, list(CHILD_ICON_FIELDS), as_dict=True)
+	if icon and (icon.parent_icon or icon.hidden):
+		icon.update(parent_icon=None, hidden=0)
+		frappe.db.set_value('Desktop Icon', name, {'parent_icon': None, 'hidden': 0})
+		from frappe.desk.doctype.desktop_icon.desktop_icon import clear_every_users_desktop_icons
+		clear_every_users_desktop_icons()
+	return icon
+
+
 def sync_site_branding():
 	launcher_icon = '/assets/klik_pos/icons/desktop_icons/subtle/pos.svg'
 	if frappe.db.exists('DocType', 'Desktop Icon'):
@@ -68,6 +79,7 @@ def sync_site_branding():
 			doc.app = 'klik_pos'
 			doc.icon_type = 'App'
 			docs = [doc]
+		workspace = get_workspace_icon()
 		for index, doc in enumerate(docs):
 			is_new = doc.is_new()
 			if not is_new and doc.name != 'POS' and not frappe.db.exists('Desktop Icon', 'POS'):
@@ -94,6 +106,8 @@ def sync_site_branding():
 					fields=list(CHILD_ICON_FIELDS),
 					order_by='idx asc',
 				)
+				if workspace:
+					children.append(workspace)
 				sync_desktop_layouts(doc, *children)
 	if not (frappe.flags.in_install or frappe.flags.in_migrate):
 		return

@@ -7,10 +7,9 @@
  "label": "ABC POS Workspace",
  "link_to": "ABC POS",
  "link_type": "Workspace Sidebar",
- "modified": "2026-11-23 00:00:00",
+ "modified": "2026-12-01 22:45:00",
  "name": "ABC POS Workspace",
  "owner": "Administrator",
- "parent_icon": "POS",
  "roles": [],
  "standard": 1
 }

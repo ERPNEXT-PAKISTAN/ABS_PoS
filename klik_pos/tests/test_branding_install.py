@@ -19,6 +19,7 @@ class TestBrandingInstall(unittest.TestCase):
 		self.frappe.flags.in_install = False
 		self.frappe.flags.in_migrate = False
 		self.frappe.db.exists.side_effect = lambda doctype, name: doctype == 'DocType' and name == 'Desktop Icon'
+		self.frappe.db.get_value.return_value = None
 
 	def test_fresh_install_uses_new_document_without_rename(self):
 		doc = MagicMock()
@@ -81,3 +82,23 @@ class TestBrandingInstall(unittest.TestCase):
 		self.frappe.db.get_value.return_value = saved
 		sync_desktop_layouts(icon)
 		self.frappe.db.set_value.assert_not_called()
+
+	def test_saved_layout_promotes_workspace_to_top_level(self):
+		icon = frappe._dict(name='POS', label='ABC POS')
+		workspace = frappe._dict(name='ABC POS Workspace', link_type='Workspace Sidebar', link_to='ABC POS', hidden=0)
+		layout = [
+			{'name': 'POS', 'idx': 1},
+			{'name': 'ABC POS Workspace', 'idx': 2, 'parent_icon': 'POS'},
+		]
+		self.frappe.db.exists.side_effect = None
+		self.frappe.db.exists.return_value = True
+		self.frappe.get_all.return_value = ['Saved Layout']
+		self.frappe.db.get_value.return_value = json.dumps(layout)
+
+		sync_desktop_layouts(icon, workspace)
+
+		saved = json.loads(self.frappe.db.set_value.call_args.args[3])
+		self.assertEqual(len(saved), 2)
+		self.assertEqual(saved[1]['link_to'], 'ABC POS')
+		self.assertIsNone(saved[1]['parent_icon'])
+		self.assertEqual(saved[1]['idx'], 2)
